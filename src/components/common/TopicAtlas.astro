@@ -1,0 +1,138 @@
+---
+// TopicAtlas.astro: 首页五大知识领域探索带（专属原创技术线稿 SVG + 真实发文数 + 近 6 月真实发文微趋势线）
+import type { BlogPost } from '../../utils/posts';
+import { categories as canonicalCategories } from '../../config/site';
+
+interface Props {
+  posts: BlogPost[];
+}
+
+const { posts } = Astro.props;
+
+// 以当前自然月为终点回溯 6 个自然月，严格使用真实发文数据
+const anchorDate = new Date();
+const monthKeys: string[] = [];
+for (let offset = 5; offset >= 0; offset -= 1) {
+  const d = new Date(Date.UTC(anchorDate.getUTCFullYear(), anchorDate.getUTCMonth() - offset, 1));
+  monthKeys.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+}
+
+const catDescriptions: Record<string, string> = {
+  '软件工程与系统': '网关、架构与性能',
+  'AI 与前沿科研': '检索、图学习与实验',
+  '极客安全与攻防': '对抗、审计与防线',
+  '计算机体系沉淀': '底层原理与工程基石',
+  '生活随笔与杂项': '思考片段与日常记录',
+};
+
+const topics = canonicalCategories.map((name) => {
+  const matched = posts.filter((post) => post.data.category === name);
+  const buckets = monthKeys.map((ym) =>
+    matched.filter((post) => post.data.pubDate.toISOString().slice(0, 7) === ym).length,
+  );
+  const totalRecent = buckets.reduce((sum, n) => sum + n, 0);
+  const peak = Math.max(1, ...buckets);
+  let sparkPath = '';
+  let lastPoint: { x: number; y: number } | null = null;
+  if (totalRecent > 0) {
+    const coords = buckets.map((val, idx) => {
+      const x = Number((2 + idx * 8.4).toFixed(1));
+      const y = Number((17 - (val / peak) * 13).toFixed(1));
+      return { x, y };
+    });
+    sparkPath = coords
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+      .join(' ');
+    lastPoint = coords.at(-1) || null;
+  }
+  return {
+    name,
+    shortDesc: catDescriptions[name] || '专题记录',
+    count: matched.length,
+    buckets,
+    sparkPath,
+    lastPoint,
+  };
+});
+---
+<section class="topic-atlas" aria-labelledby="topic-atlas-title">
+  <div class="topic-atlas-head">
+    <h2 id="topic-atlas-title">探索知识领域</h2>
+    <span class="topic-atlas-sub">按专题脉络快速检索</span>
+  </div>
+
+  <div class="topic-atlas-grid">
+    {topics.map((topic) => (
+      <a
+        href={`/posts?cat=${encodeURIComponent(topic.name)}`}
+        class="topic-card"
+        data-category={topic.name}
+      >
+        <div class="topic-card-top">
+          <span class="topic-icon-seat" aria-hidden="true">
+            {topic.name === '软件工程与系统' && (
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="8" height="6" rx="1.5" />
+                <rect x="13" y="14" width="8" height="6" rx="1.5" />
+                <rect x="13" y="4" width="8" height="6" rx="1.5" />
+                <path d="M7 10v4a3 3 0 0 0 3 3h3" />
+              </svg>
+            )}
+            {topic.name === 'AI 与前沿科研' && (
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="5.5" cy="7" r="2.2" />
+                <circle cx="5.5" cy="17" r="2.2" />
+                <circle cx="12.5" cy="12" r="2.4" />
+                <circle cx="19" cy="7" r="2" />
+                <circle cx="19" cy="17" r="2" />
+                <path d="M7.5 8.2 10.4 10.6M7.5 15.8l2.9-2.4M14.7 10.6l2.5-2.2M14.7 13.4l2.5 2.2" />
+              </svg>
+            )}
+            {topic.name === '极客安全与攻防' && (
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 5 6v5.5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" />
+                <path d="M8.2 11.5h7.6M10 14.8h4" />
+              </svg>
+            )}
+            {topic.name === '计算机体系沉淀' && (
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="7" y="7" width="10" height="10" rx="2" />
+                <rect x="10" y="10" width="4" height="4" rx="0.6" />
+                <path d="M9.5 3.5V7M14.5 3.5V7M9.5 17v3.5M14.5 17v3.5M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5" />
+              </svg>
+            )}
+            {topic.name === '生活随笔与杂项' && (
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 17.5c2.6-1.4 5.3-2 8-2s5.4.6 8 2" />
+                <path d="M8.5 13.5a3.5 3.5 0 1 1 7 0" />
+                <path d="M12 5.5v2M6.2 8.2l1.4 1.4M17.8 8.2l-1.4 1.4" />
+              </svg>
+            )}
+          </span>
+
+          {topic.sparkPath && (
+            <>
+              <svg class="topic-sparkline" viewBox="0 0 46 20" width="46" height="20" fill="none" aria-hidden="true">
+                <path d={topic.sparkPath} stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+                {topic.lastPoint && (
+                  <circle cx={topic.lastPoint.x} cy={topic.lastPoint.y} r="2.2" fill="currentColor" />
+                )}
+              </svg>
+              <span class="sr-only">近六个月各月发文数：{topic.buckets.join('、')} 篇</span>
+            </>
+          )}
+        </div>
+
+        <div class="topic-card-body">
+          <strong class="topic-card-title">{topic.name}</strong>
+          <span class="topic-card-desc">{topic.shortDesc}</span>
+        </div>
+
+        <div class="topic-card-foot">
+          <span class="topic-card-count">{topic.count} 篇</span>
+          <span class="topic-card-arrow" aria-hidden="true">↗</span>
+        </div>
+      </a>
+    ))}
+  </div>
+</section>

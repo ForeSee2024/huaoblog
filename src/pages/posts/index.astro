@@ -38,50 +38,50 @@ for (const post of posts) {
           />
         </div>
       </div>
+    </header>
 
-      <div class="posts-filter-shell">
-        <div class="posts-filter-row">
-          <div class="posts-filter-tabs" id="category-filter-bar" role="group" aria-label="按分类筛选文章">
-            {['全部', ...categories].map((name, index) => {
-              const count = index === 0 ? posts.length : (catCounts[name] || 0);
-              return (
-                <button
-                  type="button"
-                  data-category={index === 0 ? '' : name}
-                  aria-pressed={index === 0 ? 'true' : 'false'}
-                  class="post-filter"
-                >
-                  {index > 0 && <span class="category-dot" aria-hidden="true"></span>}
-                  <span>{name}</span>
-                  <small class="post-filter-count">{count}</small>
-                </button>
-              );
-            })}
-          </div>
-
-          <div class="posts-filter-tabs" id="origin-filter-bar" role="group" aria-label="按内容形式筛选">
-            {[
-              ['', '全部形式', posts.length],
-              ['human', ORIGIN_DISPLAY.human.label, originCounts.human],
-              ['ai', ORIGIN_DISPLAY.ai.label, originCounts.ai],
-            ].map(([key, label, count], index) => (
+    <section class="posts-filter-shell" aria-label="文章筛选工具栏">
+      <div class="posts-filter-row">
+        <div class="posts-filter-tabs" id="category-filter-bar" role="group" aria-label="按分类筛选文章">
+          {['全部', ...categories].map((name, index) => {
+            const count = index === 0 ? posts.length : (catCounts[name] || 0);
+            return (
               <button
                 type="button"
-                data-origin={key}
+                data-category={index === 0 ? '' : name}
                 aria-pressed={index === 0 ? 'true' : 'false'}
                 class="post-filter"
               >
-                <span>{label}</span>
+                {index > 0 && <span class="category-dot" aria-hidden="true"></span>}
+                <span>{name}</span>
                 <small class="post-filter-count">{count}</small>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        <div id="active-filters" class="flex flex-wrap gap-2 text-xs empty:hidden"></div>
-        <p id="filter-results-count" class="text-xs text-[var(--text-dim)] font-mono" role="status">共 {posts.length} 篇文章</p>
+        <div class="posts-filter-tabs" id="origin-filter-bar" role="group" aria-label="按内容形式筛选">
+          {[
+            ['', '全部形式', posts.length],
+            ['human', ORIGIN_DISPLAY.human.label, originCounts.human],
+            ['ai', ORIGIN_DISPLAY.ai.label, originCounts.ai],
+          ].map(([key, label, count], index) => (
+            <button
+              type="button"
+              data-origin={key}
+              aria-pressed={index === 0 ? 'true' : 'false'}
+              class="post-filter"
+            >
+              <span>{label}</span>
+              <small class="post-filter-count">{count}</small>
+            </button>
+          ))}
+        </div>
       </div>
-    </header>
+
+      <div id="active-filters" class="flex flex-wrap gap-2 text-xs empty:hidden"></div>
+      <p id="filter-results-count" class="text-xs text-[var(--text-dim)] font-mono" role="status">共 {posts.length} 篇文章</p>
+    </section>
 
     <div class="entry-stream" id="posts-container">
       {posts.map((post) => (

@@ -5,10 +5,12 @@ import { categories as canonicalCategories, safeExternalHref, safeImageSrc, site
 
 interface Props {
   posts?: BlogPost[];
+  showCategories?: boolean;
 }
 
 const site = siteFor(Astro.locals.siteSettings);
 const allPosts = Astro.props.posts ?? (await getPublishedPosts(Astro.locals.services.store));
+const showCategories = Astro.props.showCategories ?? true;
 
 const catCountMap: Record<string, number> = {};
 const tagCountMap: Record<string, number> = {};
@@ -31,7 +33,7 @@ const socialLinks = site.socialLinks.flatMap((link) => {
   return url ? [{ ...link, url }] : [];
 });
 ---
-<aside class="journal-index-band" aria-label="站点索引与作者信息">
+<aside class:list={['journal-index-band', { 'is-two-col': !showCategories }]} aria-label="站点索引与作者信息">
   <section class="index-col">
     <h3>作者与研究方向</h3>
     <div class="index-author-head">
@@ -61,19 +63,21 @@ const socialLinks = site.socialLinks.flatMap((link) => {
     )}
   </section>
 
-  <section class="index-col">
-    <h3>知识体系分类</h3>
-    <ul class="index-cat-list">
-      {categoryList.map((cat) => (
-        <li>
-          <a href={`/posts?cat=${encodeURIComponent(cat.name)}`} data-category={cat.name}>
-            <span class="index-cat-name"><span class="category-dot" aria-hidden="true"></span><span>{cat.name}</span></span>
-            <small>{cat.count}</small>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </section>
+  {showCategories && (
+    <section class="index-col">
+      <h3>知识体系分类</h3>
+      <ul class="index-cat-list">
+        {categoryList.map((cat) => (
+          <li>
+            <a href={`/posts?cat=${encodeURIComponent(cat.name)}`} data-category={cat.name}>
+              <span class="index-cat-name"><span class="category-dot" aria-hidden="true"></span><span>{cat.name}</span></span>
+              <small>{cat.count}</small>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 
   <section class="index-col">
     <h3>主题标签{seriesNames.length > 0 ? '与连载' : ''}</h3>

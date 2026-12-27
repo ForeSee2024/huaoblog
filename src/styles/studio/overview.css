@@ -8,23 +8,14 @@
   align-items: start;
   padding: clamp(1.5rem, 3vw, 2.25rem);
   border-radius: var(--radius-xl);
-  border: 1px solid color-mix(in srgb, var(--accent-pop) 20%, var(--border-subtle));
+  border: 1px solid var(--border-subtle);
   background:
-    radial-gradient(circle at 92% 10%, var(--accent-2-halo), transparent 46%),
-    radial-gradient(circle at 8% 12%, var(--accent-halo), transparent 44%),
-    radial-gradient(color-mix(in srgb, var(--accent-pop) 14%, transparent) 1px, transparent 1px),
+    radial-gradient(color-mix(in srgb, var(--text-dim) 18%, transparent) 1px, transparent 1px),
     var(--bg-surface-elevated);
-  background-size: 100% 100%, 100% 100%, 22px 22px, 100% 100%;
-  box-shadow: var(--shadow-soft);
+  background-size: 22px 22px, 100% 100%;
 }
 .studio-desk.is-warn {
-  border-color: color-mix(in srgb, var(--status-warn) 38%, var(--border-subtle));
-  background:
-    radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--status-warn) 14%, transparent), transparent 46%),
-    radial-gradient(circle at 8% 14%, var(--accent-halo), transparent 44%),
-    radial-gradient(color-mix(in srgb, var(--status-warn) 14%, transparent) 1px, transparent 1px),
-    var(--bg-surface-elevated);
-  background-size: 100% 100%, 100% 100%, 22px 22px, 100% 100%;
+  border-color: color-mix(in srgb, var(--status-warn) 45%, var(--border-subtle));
 }
 
 /* Signature 4：Writing Desk 右上角动态状态折角章 */
@@ -47,7 +38,7 @@
   height: 0.82rem;
 }
 .desk-corner.is-draft {
-  background: var(--accent-gradient);
+  background: var(--accent);
   color: var(--accent-contrast);
 }
 .desk-corner.is-warn {

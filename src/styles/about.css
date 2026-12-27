@@ -1,24 +1,42 @@
-/* 关于页：Playful Precision 明快通透的研究者专刊布局 */
+/* 关于页：Depth & Vitality 精装独立纸面布局，与阅读页共享空间景深语言 */
 .about-page {
-  max-width: 54rem;
+  max-width: 56rem;
   margin: 0 auto;
 }
 .about-page :is(h1, h2, h3, p, a) {
   overflow-wrap: anywhere;
 }
+
+.about-paper {
+  position: relative;
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+.about-paper::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: var(--journal-paper-radius) var(--journal-paper-radius) 0 0;
+  background: var(--accent);
+  pointer-events: none;
+}
+
 .about-header {
   position: relative;
-  padding-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
-  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: clamp(1.5rem, 3vw, 2.2rem);
+  border-bottom: 1px solid var(--journal-border);
 }
 .about-cover {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 1;
   object-fit: cover;
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
   margin-bottom: 1.5rem;
 }
 .about-heading h1 {
@@ -37,32 +55,26 @@
 }
 
 .about-document-body {
-  padding-top: clamp(2rem, 4vw, 3rem);
+  padding-top: clamp(1.75rem, 3.5vw, 2.5rem);
 }
 .about-introduction {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  padding: 1.45rem 1.6rem;
+  padding: 1.4rem 1.55rem;
   margin-bottom: 2.25rem;
-  border-radius: var(--radius-xl);
-  border: 1px solid color-mix(in srgb, var(--accent-pop) 18%, var(--border-subtle));
-  background: linear-gradient(
-    140deg,
-    var(--accent-soft) 0%,
-    var(--accent-2-soft) 45%,
-    var(--bg-surface-elevated) 100%
-  );
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
 }
 .about-avatar {
   width: 5.5rem;
   height: 5.5rem;
   border-radius: var(--radius-full);
   object-fit: cover;
-  border: 2.5px solid color-mix(in srgb, var(--accent-pop) 35%, var(--bg-surface-elevated));
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-soft);
+  border: 2.5px solid color-mix(in srgb, var(--accent-pop) 36%, var(--journal-paper));
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   flex-shrink: 0;
 }
 .about-introduction h2 {
@@ -88,7 +100,7 @@
   list-style: none;
   margin-top: 2.25rem;
   padding-top: 1.5rem;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--journal-border);
   display: grid;
   gap: 0.65rem;
   font-size: var(--fs-meta);
@@ -103,7 +115,7 @@
 }
 .about-contact-list a {
   color: var(--accent);
-  font-weight: 550;
+  font-weight: 600;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -119,9 +131,9 @@
 }
 
 .about-section {
-  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  margin-top: clamp(2.25rem, 4.5vw, 3.25rem);
   padding-top: 1.75rem;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--journal-border);
 }
 .about-section > h2 {
   font-family: var(--font-display);
@@ -164,20 +176,19 @@
   height: 3.35rem;
   align-items: center;
   justify-content: center;
-  background: var(--bg-surface-elevated);
+  background: var(--journal-surface);
   color: var(--accent);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--journal-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-soft);
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     transform var(--motion-spring) var(--ease-spring),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
 .about-badge:hover .about-badge-icon {
-  border-color: color-mix(in srgb, var(--accent-pop) 42%, transparent);
+  border-color: color-mix(in srgb, var(--accent-pop) 42%, var(--journal-border-hover));
   transform: translateY(-3px);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--journal-shadow-float);
 }
 .about-badge-icon img {
   display: block;
@@ -191,7 +202,7 @@
 }
 .about-badge-zotero {
   background: #ffffff;
-  border-color: var(--border-subtle);
+  border-color: var(--journal-border);
 }
 
 .about-github-stats {
@@ -202,10 +213,9 @@
 .about-stat-panel {
   min-width: 0;
   padding: 1.25rem 1.35rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
 }
 .about-stat-panel h3 {
   display: flex;
@@ -231,7 +241,7 @@
   align-items: baseline;
   gap: 0.75rem;
   padding: 0.55rem 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--journal-border);
 }
 .about-stat-list > div:last-child {
   border-bottom: 0;
@@ -252,7 +262,7 @@
   border-radius: var(--radius-full);
   overflow: hidden;
   margin: 0.85rem 0 1.05rem;
-  background: var(--bg-inset);
+  background: var(--journal-canvas);
 }
 .about-language-list {
   list-style: none;
@@ -304,6 +314,10 @@
 }
 
 @media (max-width: 720px) {
+  .about-paper {
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+  }
   .about-introduction {
     flex-direction: column;
     align-items: flex-start;

@@ -7,11 +7,15 @@ const chapters = Astro.props.headings.filter(h => h.depth <= 3);
 ---
 {chapters.length > 0 && (
   <nav class="post-reading-rail-right" aria-label="本文目录">
-    <div class="toc-rail-head">
-      <span>本文目录</span>
-      <span id="reading-percent" aria-hidden="true">0%</span>
+    <div class="toc-rail-header">
+      <div class="toc-rail-head">
+        <span>本文目录</span>
+        <span id="reading-percent" aria-hidden="true">0%</span>
+      </div>
+      <div class="toc-rail-progress" role="progressbar" aria-label="页面阅读进度" aria-valuenow="0">
+        <div id="toc-progress-bar"></div>
+      </div>
     </div>
-    <div class="toc-rail-progress" role="progressbar" aria-label="页面阅读进度" aria-valuenow="0"><div id="toc-progress-bar"></div></div>
     <ol id="desktop-toc-list" class="toc-rail-list">
       {chapters.map(h => (
         <li class:list={['toc-item', { 'is-sub': h.depth === 3 }]}>

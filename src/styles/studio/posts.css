@@ -341,15 +341,14 @@
   gap: 0.95rem;
   padding: 1.25rem 1.45rem;
   margin-bottom: 1.25rem;
-  border: 1.5px dashed color-mix(in srgb, var(--accent-pop) 36%, var(--border-control));
+  border: 1.5px dashed var(--border-control);
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--accent-soft), var(--bg-surface-elevated));
+  background: var(--bg-surface-elevated);
   color: var(--text-muted);
   cursor: pointer;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    transform var(--motion-spring) var(--ease-spring);
+    background-color var(--motion-fast) var(--ease-standard);
 }
 .media-dropzone > .icon {
   width: 1.45rem;

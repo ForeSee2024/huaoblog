@@ -108,7 +108,7 @@ body.console {
   z-index: 300;
   padding: 8px 14px;
   border-radius: var(--radius-md);
-  background: var(--accent-gradient);
+  background: var(--accent);
   color: var(--accent-contrast) !important;
   font-size: var(--fs-meta);
   font-weight: 650;
@@ -213,15 +213,13 @@ body.console {
 .console .button.primary,
 .console a.button.primary:not(.article-preview *) {
   border-color: transparent;
-  background: var(--accent-gradient);
+  background: var(--accent);
   color: var(--accent-contrast);
-  box-shadow: var(--shadow-accent);
 }
 .console .button.primary:hover,
 .console a.button.primary:not(.article-preview *):hover {
-  filter: brightness(1.05);
+  background: var(--accent-hover);
   color: var(--accent-contrast);
-  box-shadow: var(--shadow-accent);
 }
 
 .console .button.secondary,

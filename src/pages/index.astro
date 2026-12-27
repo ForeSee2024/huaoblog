@@ -1,9 +1,10 @@
 ---
-// index.astro: HuaOvO 首页 — Playful Precision（鲜活现代刊头 + 手绘感双色重点线 + 双色 3D 交互拓扑 + 多彩分类文章流）
+// index.astro: HuaOvO 首页 — Depth & Vitality（通透刊头 + 创作切片 + 五大领域专题探索带 + 立体实体文章卡片流）
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import PostCard from '../components/post/PostCard.astro';
 import ThreeWaveBg from '../components/common/ThreeWaveBg.astro';
+import TopicAtlas from '../components/common/TopicAtlas.astro';
 import { getPublishedPosts } from '../utils/posts';
 import { sortFeedPosts } from '../utils/post-filters';
 
@@ -17,11 +18,17 @@ const showAnnouncement = settings.home.announcementEnabled && Boolean(settings.h
 const hasAside = showTopo || showAnnouncement;
 
 const titleLines = String(settings.home.title || '').split('\n').filter(Boolean);
+const activeTopicCount = new Set(sortedPosts.map((post) => post.data.category).filter(Boolean)).size;
+const latestPubTimestamp = sortedPosts.reduce((max, post) => {
+  const t = post.data.pubDate.getTime();
+  return t > max ? t : max;
+}, 0);
+const latestPubDate = latestPubTimestamp
+  ? new Date(latestPubTimestamp).toISOString().slice(0, 10).replaceAll('-', '.')
+  : '';
 ---
 <BaseLayout>
   <main class="journal-home">
-    <div class="home-ambient-wash" aria-hidden="true"></div>
-
     <header class:list={['journal-masthead', { 'is-solo': !hasAside }]}>
       <div class="journal-masthead-copy">
         {settings.home.eyebrow && (
@@ -39,13 +46,7 @@ const titleLines = String(settings.home.title || '').split('\n').filter(Boolean)
               <span class="journal-title-accent">
                 <span>{titleLines.at(-1)}</span>
                 <svg class="hero-hand-underline" viewBox="0 0 260 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="hero-stroke-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stop-color="var(--accent-pop)" />
-                      <stop offset="100%" stop-color="var(--accent-pop-2)" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="url(#hero-stroke-grad)" stroke-width="4.2" stroke-linecap="round" />
+                  <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="var(--accent-pop)" stroke-width="4" stroke-linecap="round" />
                 </svg>
               </span>
             </>
@@ -53,13 +54,7 @@ const titleLines = String(settings.home.title || '').split('\n').filter(Boolean)
             <span class="journal-title-accent">
               <span>{settings.home.title}</span>
               <svg class="hero-hand-underline" viewBox="0 0 260 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="hero-stroke-grad-single" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="var(--accent-pop)" />
-                    <stop offset="100%" stop-color="var(--accent-pop-2)" />
-                  </linearGradient>
-                </defs>
-                <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="url(#hero-stroke-grad-single)" stroke-width="4.2" stroke-linecap="round" />
+                <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="var(--accent-pop)" stroke-width="4" stroke-linecap="round" />
               </svg>
             </span>
           )}
@@ -77,6 +72,20 @@ const titleLines = String(settings.home.title || '').split('\n').filter(Boolean)
             <span aria-hidden="true">↗</span>
           </a>
         </div>
+
+        {sortedPosts.length > 0 && (
+          <div class="journal-slice-bar" aria-label="站点内容概览">
+            <span><strong>{sortedPosts.length}</strong> 篇技术记录</span>
+            <span class="slice-sep" aria-hidden="true">·</span>
+            <span><strong>{activeTopicCount}</strong> 个研究方向</span>
+            {latestPubDate && (
+              <>
+                <span class="slice-sep" aria-hidden="true">·</span>
+                <span>最近发布 <time datetime={latestPubDate.replaceAll('.', '-')}>{latestPubDate}</time></span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {hasAside && (
@@ -96,6 +105,8 @@ const titleLines = String(settings.home.title || '').split('\n').filter(Boolean)
         </div>
       )}
     </header>
+
+    <TopicAtlas posts={sortedPosts} />
 
     <section class="journal-section" aria-labelledby="home-feed-title">
       <div class="journal-section-head">
@@ -125,6 +136,6 @@ const titleLines = String(settings.home.title || '').split('\n').filter(Boolean)
       )}
     </section>
 
-    <Sidebar posts={sortedPosts} />
+    <Sidebar posts={sortedPosts} showCategories={false} />
   </main>
 </BaseLayout>
