@@ -1,9 +1,10 @@
-/* A single page grid for the published article and the editor's proof.
-   The two rails always get identical space, including when there is no TOC. */
+/* Keep both rails the same width, even for a post without headings. */
 .post-reading-stage {
   width: 100%;
-  max-width: var(--reading-stage);
+  max-width: var(--journal-reading-stage);
   margin-inline: auto;
+  --paper-inset: clamp(1rem, 5vw - .9rem, 3rem);
+  --paper-radius: var(--journal-paper-radius);
 }
 .post-reading-main { min-width: 0; width: 100%; }
 .post-reading-rail-left, .post-reading-rail-right { display: none; }
@@ -30,27 +31,111 @@
   transform-origin: left;
   transform: scaleX(0);
   border-radius: inherit;
-  background: var(--accent-gradient);
+  background: var(--accent);
 }
-@media (min-width: 80rem) {
+@media (min-width: 80rem) and (min-height: 20rem) {
   .post-reading-stage {
     display: grid;
     max-width: var(--reading-wide);
-    grid-template-columns: minmax(0, 1fr) minmax(0, var(--reading-stage)) minmax(0, 1fr);
-    column-gap: clamp(1.5rem, 2.6vw, 3rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--journal-reading-stage)) minmax(0, 1fr);
+    column-gap: clamp(1.25rem, 2.5vw - .75rem, 1.5rem);
     align-items: start;
+    --rail-height: calc(100svh - var(--reading-offset, 6.5rem) - 1.5rem);
+    --rail-pad: clamp(1rem, 1.25vw, 1.125rem);
+    --paper-inset: clamp(2.5rem, 5vw - 1.5rem, 3rem);
   }
   .post-reading-rail-left, .post-reading-rail-right {
-    display: block;
+    display: grid;
     min-width: 0;
+    max-height: var(--rail-height);
+    box-sizing: border-box;
+    padding: var(--rail-pad);
     position: sticky;
     top: var(--reading-offset, 6.5rem);
+    border: 1px solid var(--journal-border);
+    border-radius: 18px;
+    background: var(--journal-float);
+    box-shadow: var(--journal-shadow-float);
   }
-  .post-reading-rail-left { grid-column: 1; justify-self: end; }
+  .post-reading-rail-left {
+    grid-column: 1;
+    justify-self: end;
+    width: min(100%, 12.5rem);
+    overflow-y: auto;
+    font: 600 var(--fs-meta)/1.6 var(--font-sans);
+  }
   .post-reading-main { grid-column: 2; }
-  .post-reading-rail-right { grid-column: 3; width: min(100%, 15rem); }
+  .post-reading-rail-right {
+    grid-column: 3;
+    width: min(100%, 15rem);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
   .post-reading-stage :is(.mobile-toc, .mobile-return),
   body:has(#desktop-toc-list) .reading-progress { display: none; }
+}
+
+@media (min-width: 80rem) and (width < 90rem) {
+  .post-reading-stage { --journal-reading-stage: calc(27rem + 30vw); }
+}
+@media (max-width: 40rem) {
+  .post-reading-stage { --paper-radius: var(--radius-lg); }
+}
+.post-reading-rail-left a {
+  display: block;
+  color: var(--text-main);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  padding-block: .5rem;
+}
+.post-reading-rail-left .post-return {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: .85rem;
+  margin-bottom: .45rem;
+  border-bottom: 1px solid var(--journal-border);
+}
+.post-reading-rail-left a:last-child { padding-bottom: 0; }
+.rail-category::before {
+  content: "";
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .55rem;
+  border-radius: 50%;
+  background: var(--category-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--category-color) 12%, transparent);
+}
+.rail-series span {
+  display: block;
+  margin-bottom: .2rem;
+  font: 400 var(--fs-caption)/1.5 var(--font-sans);
+  color: var(--text-muted);
+}
+.post-reading-rail-left a:is(:hover, :focus-visible) { color: var(--accent); }
+
+/* Paper belongs to the public stage. Keep the proof's own gutters intact. */
+.post-reading-main > .publication {
+  box-sizing: border-box;
+  max-width: var(--journal-reading-stage);
+  padding: 0 var(--paper-inset) 1rem;
+  border: 1px solid var(--journal-border);
+  border-radius: var(--paper-radius);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+}
+.post-reading-main > .publication > .post-intro {
+  margin-inline: calc(-1 * var(--paper-inset));
+  margin-bottom: clamp(1.25rem, 4cqi, 2rem);
+  padding-inline: var(--paper-inset);
+  padding-bottom: clamp(1rem, 3cqi, 1.5rem);
+  border-radius: calc(var(--paper-radius) - 1px) calc(var(--paper-radius) - 1px) 0 0;
+  border-top: 3px solid var(--category-color, var(--accent));
+  border-bottom: 1px solid var(--journal-border);
+  background: var(--journal-surface);
+}
+.post-reading-main > .publication > .post-intro .post-meta {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 /* The type area is proportional to the actual body size. Only figures,
@@ -114,7 +199,7 @@
   height: 3px;
   border-radius: var(--radius-full);
   margin-inline-start: .35rem;
-  background: var(--accent-gradient-vivid);
+  background: var(--category-color, var(--accent));
 }
 .post-byline a:hover { text-decoration: underline; text-underline-offset: .3em; }
 .publication .post-heading {
@@ -193,7 +278,7 @@
   height: .88em;
   border-radius: var(--radius-full);
   transform: rotate(12deg);
-  background: linear-gradient(var(--accent), var(--accent-2));
+  background: var(--category-color, var(--accent));
 }
 .article-prose h3 { font-size: 1.2em; }
 .article-prose h4 { font-size: 1.08em; }
@@ -327,7 +412,7 @@
 .code-block-wrapper {
   overflow: hidden;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--journal-border);
 }
 .article-prose .code-block-wrapper > pre { margin: 0; border-radius: 0; }
 .article-prose .code-block-wrapper > pre:focus-visible { outline-offset: -3px; outline-color: var(--code-text); }
@@ -355,7 +440,7 @@
   flex: none;
   width: .8rem;
   height: .8rem;
-  background: var(--accent-gradient-vivid);
+  background: var(--accent);
   clip-path: polygon(0 10%, 30% 10%, 66% 50%, 30% 90%, 0 90%, 36% 50%);
 }
 .code-block-header .code-copy-btn {
@@ -448,7 +533,12 @@
   overscroll-behavior: contain;
   list-style: none;
 }
-.toc-rail-list { max-height: calc(100svh - var(--reading-offset, 6.5rem) - 6rem); }
+.toc-rail-list {
+  /* Grid reserves the measured header first, even if it wraps. */
+  min-height: 0;
+  max-height: calc(var(--rail-height) - 2 * var(--rail-pad) - 3.5rem - 2px);
+  scrollbar-width: thin;
+}
 .toc-item a {
   display: block;
   position: relative;
@@ -490,7 +580,10 @@
 .mobile-toc a { min-height: 2.5rem; }
 
 /* End matter stays on the same axis as the opening line. */
-.post-colophon { margin-top: clamp(3rem, 7vw, 6rem); border-top: 1px solid var(--border-control); }
+.post-colophon {
+  margin-top: clamp(2.5rem, 8cqi, 4rem);
+  border-top: 1px solid color-mix(in srgb, var(--category-color) 30%, var(--journal-border));
+}
 .post-references, .post-end-actions, .post-adjacent small {
   font: var(--fs-meta)/1.7 var(--font-sans);
   color: var(--text-muted);
@@ -513,12 +606,33 @@
 .post-end-actions button { padding: .45rem 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
 .post-adjacent {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--journal-card-gap);
+  margin-top: 1.5rem;
 }
-.post-adjacent a { color: var(--text-hero); text-decoration: none; overflow-wrap: anywhere; }
+.post-adjacent a {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  color: var(--text-hero);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  background: var(--journal-paper);
+  border: 1px solid var(--journal-border);
+  border-radius: var(--journal-card-radius);
+  box-shadow: var(--journal-shadow-paper);
+  transition: transform var(--motion-base) var(--ease-enter),
+    border-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+.post-adjacent a:only-child { grid-column: 1 / -1; }
+.post-adjacent a:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--category-color) 45%, var(--journal-border-hover));
+  box-shadow: var(--journal-shadow-lift);
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .post-adjacent a:hover { transform: translateY(-2px); }
+}
 .post-adjacent strong { display: block; font-weight: 600; line-height: 1.55; margin-top: .4rem; }
 .post-adjacent .is-next { grid-column: 2; text-align: right; }
 .post-adjacent small span {
@@ -530,7 +644,7 @@
 .post-adjacent .is-next:is(:hover, :focus-visible) small span { transform: translateX(3px); }
 .post-colophon a:hover, .post-adjacent a:hover { color: var(--accent); }
 @media (max-width: 40rem) {
-  .post-adjacent { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .post-adjacent { grid-template-columns: minmax(0, 1fr); }
   .post-adjacent .is-next { grid-column: auto; text-align: left; }
 }
 

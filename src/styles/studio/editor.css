@@ -114,7 +114,7 @@
   width: 2rem;
   height: .22rem;
   border-radius: var(--radius-full);
-  background: var(--accent-gradient-vivid);
+  background: var(--accent);
 }
 .editor-bottom {
   border-top: 1px solid var(--border-subtle);

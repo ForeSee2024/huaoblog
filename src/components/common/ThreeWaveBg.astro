@@ -7,6 +7,15 @@ const { enabled = true } = Astro.props;
 ---
 {enabled && (
   <figure class="topo-figure" data-topo-figure aria-hidden="true">
+    <div class="topo-hud topo-hud-top">
+      <span class="topo-hud-tag">
+        <span class="topo-hud-cross">+</span>
+        <span>时序拓扑场</span>
+      </span>
+      <span class="topo-hud-ticks">
+        <span></span><span></span><span></span><span></span>
+      </span>
+    </div>
     <svg class="topo-fallback" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" fill="none">
       <defs>
         <linearGradient id="topo-vivid-grad" x1="0%" y1="100%" x2="100%" y2="0%">
@@ -34,6 +43,10 @@ const { enabled = true } = Astro.props;
       </g>
     </svg>
     <canvas class="topo-canvas" data-topo-canvas></canvas>
+    <div class="topo-hud topo-hud-bottom">
+      <span class="topo-hud-coord">36 × 24 MESH</span>
+      <span class="topo-hud-hint">移动指针扰动曲面</span>
+    </div>
   </figure>
 )}
 

@@ -55,7 +55,8 @@ const icpHref = safeExternalHref(settings.footer.icpUrl);
   <link href={site.fonts} rel="stylesheet" />
 </head>
 <body
-  class="selection:bg-[var(--accent)] selection:text-[var(--accent-contrast)]"
+  class="journal-site selection:bg-[var(--accent)] selection:text-[var(--accent-contrast)]"
+  data-ambient={settings.appearance.backgroundEffect === true ? 'on' : 'off'}
   data-analytics-type={analytics?.type}
   data-analytics-key={analytics?.key}
 >

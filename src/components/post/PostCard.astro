@@ -1,5 +1,5 @@
 ---
-// PostCard.astro: 鲜活出版目录条目（分类专属色标 + 精选柔光底板 + 灵动箭头微移）
+// PostCard.astro: 立体精装实体文章卡片（分类短色签 + 层次日期栏 + 精选装订线焦点卡）
 import type { BlogPost } from '../../utils/posts';
 import { safeImageSrc } from '../../config/site';
 import OriginBadge from './OriginBadge.astro';
@@ -14,6 +14,8 @@ const { title, description, pubDate, category, tags, coverImage, extraMeta, feat
 const cover = safeImageSrc(coverImage || '');
 const isoDate = pubDate.toISOString().split('T')[0];
 const dotDate = isoDate.replaceAll('-', '.');
+const yearPart = isoDate.slice(0, 4);
+const monthDayPart = isoDate.slice(5, 10).replace('-', '.');
 ---
 {featuredHero ? (
   <article class:list={['entry-lead', { 'no-cover': !cover }]} data-category={category}>
@@ -51,9 +53,12 @@ const dotDate = isoDate.replaceAll('-', '.');
     )}
   </article>
 ) : (
-  <article class="entry-row" data-category={category}>
+  <article class:list={['entry-row', { 'has-cover': Boolean(cover) }]} data-category={category}>
     <div class="entry-date-col">
-      <time datetime={isoDate} class="entry-date">{dotDate}</time>
+      <time datetime={isoDate} class="entry-date-stack">
+        <span class="entry-date-md">{monthDayPart}</span>
+        <span class="entry-date-yr">{yearPart}</span>
+      </time>
       {featured && <span class="entry-pin-label">精选</span>}
     </div>
 

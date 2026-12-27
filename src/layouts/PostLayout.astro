@@ -24,10 +24,21 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
 <BaseLayout title={`${title} | ${site.name}`} description={description}
   analyticsTarget={{ type: 'post', key: post.slug }} wideStage={true}>
   <div class="reading-progress" aria-hidden="true"><div id="reading-laser-bar"></div></div>
-  <div class="post-reading-stage">
-    <div class="post-reading-rail-left">
+  <div class="post-reading-stage" data-category={post.data.category}
+    data-ambient={Astro.locals.siteSettings.appearance.backgroundEffect ? 'on' : 'off'}>
+    <nav class="post-reading-rail-left" aria-label="文章导航">
       <a href="/posts" class="post-return"><span aria-hidden="true">←</span> 全部文章</a>
-    </div>
+      {post.data.category && (
+        <a class="rail-category" href={`/posts?cat=${encodeURIComponent(post.data.category)}`}>
+          {post.data.category}
+        </a>
+      )}
+      {series && (
+        <a class="rail-series" href={`/posts?series=${encodeURIComponent(series)}`}>
+          <span>所属系列</span>{series}
+        </a>
+      )}
+    </nav>
     <main class="post-reading-main">
       <div class="publication" data-category={post.data.category}>
         <Fragment set:html={header} />
@@ -44,21 +55,20 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
           </details>
         )}
         <article class="article-prose post-body-surface" id="post-article-body" set:html={body} />
+        <footer class="post-colophon">
+          {(series || repo || extraMeta?.paperDoi) && (
+            <dl class="post-references">
+              {series && <div><dt>系列</dt><dd><a href={`/posts?series=${encodeURIComponent(series)}`}>{series}</a></dd></div>}
+              {repo && <div><dt>代码</dt><dd><a href={repo} target="_blank" rel="noopener noreferrer">配套代码仓库 ↗</a></dd></div>}
+              {extraMeta?.paperDoi && <div><dt>DOI</dt><dd><code>{extraMeta.paperDoi}</code></dd></div>}
+            </dl>
+          )}
+          <div class="post-end-actions">
+            <div class="post-tags">{tags.map(tag => <a href={`/posts?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>
+            <button type="button" id="btn-copy-post-link" aria-live="polite">复制本文链接</button>
+          </div>
+        </footer>
       </div>
-
-      <footer class="post-colophon">
-        {(series || repo || extraMeta?.paperDoi) && (
-          <dl class="post-references">
-            {series && <div><dt>系列</dt><dd><a href={`/posts?series=${encodeURIComponent(series)}`}>{series}</a></dd></div>}
-            {repo && <div><dt>代码</dt><dd><a href={repo} target="_blank" rel="noopener noreferrer">配套代码仓库 ↗</a></dd></div>}
-            {extraMeta?.paperDoi && <div><dt>DOI</dt><dd><code>{extraMeta.paperDoi}</code></dd></div>}
-          </dl>
-        )}
-        <div class="post-end-actions">
-          <div class="post-tags">{tags.map(tag => <a href={`/posts?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>
-          <button type="button" id="btn-copy-post-link" aria-live="polite">复制本文链接</button>
-        </div>
-      </footer>
       {(prevPost || nextPost) && (
         <nav class="post-adjacent" aria-label="相邻文章导航">
           {prevPost && <a href={`/posts/${prevPost.slug}`}><small><span aria-hidden="true">←</span> 更新一篇</small><strong>{prevPost.data.title}</strong></a>}

@@ -5,7 +5,7 @@
 @config '../../tailwind.config.mjs';
 
 /* ==========================================================================
-   HuaOvO Journal — Playful Precision（鲜活现代出版系统与全站公共排版）
+   HuaOvO Journal — Depth & Vitality（三层景深画布 + 活力专题与精装实体卡片流）
    ========================================================================== */
 @layer base {
   * {
@@ -33,6 +33,14 @@ body {
     color var(--motion-theme) var(--ease-standard);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* 前台专属清澈三层景深画布：清爽浅灰蓝底布 + 极轻静止点阵，零大块模糊色雾 */
+body.journal-site {
+  background-color: var(--journal-canvas);
+  background-image: radial-gradient(var(--journal-dot) 0.85px, transparent 0.85px);
+  background-size: 24px 24px;
+  background-position: 0 0;
 }
 
 :focus-visible {
@@ -97,16 +105,16 @@ input {
 }
 
 /* --------------------------------------------------------------------------
-   顶部通透刊头眉栏 (Playful Precision Masthead Bar)
+   顶部通透刊头眉栏 (Masthead Bar)
    -------------------------------------------------------------------------- */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background-color: color-mix(in srgb, var(--bg-base) 88%, transparent);
+  background-color: color-mix(in srgb, var(--journal-surface) 86%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--journal-border);
   transition:
     background-color var(--motion-theme) var(--ease-standard),
     border-color var(--motion-base) var(--ease-standard);
@@ -177,7 +185,8 @@ input {
 }
 .site-nav-link.is-active {
   color: var(--accent);
-  background-color: var(--accent-soft);
+  background-color: var(--journal-paper);
+  border: 1px solid var(--journal-border);
   font-weight: 650;
 }
 .site-nav-cursor {
@@ -203,30 +212,27 @@ input {
   height: 2.2rem;
   padding: 0 0.6rem 0 0.78rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
   color: var(--text-muted);
   font-size: var(--fs-meta);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    transform var(--motion-spring) var(--ease-spring);
+    background-color var(--motion-fast) var(--ease-standard);
 }
 .header-search-btn:hover {
   border-color: var(--accent);
   color: var(--text-hero);
-  transform: translateY(-1px);
 }
 .header-search-btn kbd {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   padding: 0.1rem 0.36rem;
   border-radius: var(--radius-xs);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-inset);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   color: var(--text-dim);
   line-height: 1.25;
 }
@@ -250,8 +256,8 @@ input {
 }
 .header-icon-btn:hover {
   color: var(--accent);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent-pop) 22%, transparent);
+  background: var(--journal-paper);
+  border-color: var(--journal-border);
 }
 .header-icon-btn:active {
   transform: scale(0.94);
@@ -264,8 +270,8 @@ input {
   width: 13.25rem;
   padding: 0.95rem;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-float);
   box-shadow: var(--shadow-popover);
   z-index: 60;
 }
@@ -310,11 +316,11 @@ input {
 }
 .swatch-btn[aria-pressed='true'] {
   transform: scale(1.06);
-  box-shadow: 0 0 0 2.5px var(--bg-surface-elevated), 0 0 0 4.5px var(--swatch);
+  box-shadow: 0 0 0 2.5px var(--journal-float), 0 0 0 4.5px var(--swatch);
 }
 
 /* --------------------------------------------------------------------------
-   主体容器与通用页脚
+   主体容器与通用页脚（严格落实宽舞台边距契约：32px / 20px / 10px）
    -------------------------------------------------------------------------- */
 .site-workspace {
   position: relative;
@@ -322,16 +328,29 @@ input {
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: clamp(2rem, 4.5vw, 3.6rem) clamp(1.25rem, 3vw, 2rem) clamp(4rem, 7vw, 6rem);
+  padding: clamp(2rem, 4.2vw, 3.4rem) clamp(1.25rem, 3vw, 2rem) clamp(4rem, 7vw, 6rem);
   min-height: calc(100vh - 11rem);
 }
 .site-workspace.is-wide {
   max-width: var(--reading-wide);
+  padding-inline: 2rem;
+}
+@media (max-width: 64rem) {
+  .site-workspace.is-wide {
+    padding-inline: 1.25rem;
+  }
+}
+@media (max-width: 40rem) {
+  .site-workspace.is-wide {
+    padding-inline: 0.625rem;
+  }
 }
 
 .site-footer {
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--journal-border);
+  background: var(--journal-surface);
 }
 .site-footer-inner {
   max-width: var(--page-max);
@@ -366,31 +385,18 @@ input {
 }
 
 /* --------------------------------------------------------------------------
-   首页刊头 (Playful Precision Masthead) + 环境柔光 + 双色交互拓扑
+   首页刊头 (Open Vivid Masthead) + 创作切片 + 3D 交互拓扑与微饰
    -------------------------------------------------------------------------- */
 .journal-home {
   position: relative;
 }
 
-.home-ambient-wash {
-  position: absolute;
-  inset: -3.25rem -2rem auto;
-  height: 22rem;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 46% 62% at 14% 18%, var(--accent-halo), transparent 72%),
-    radial-gradient(ellipse 44% 58% at 84% 26%, var(--accent-2-halo), transparent 74%);
-  filter: blur(8px);
-}
-
 .journal-masthead {
   display: grid;
-  grid-template-columns: minmax(0, 7.2fr) minmax(0, 4.8fr);
-  gap: clamp(2rem, 5vw, 4.25rem);
+  grid-template-columns: minmax(0, 7.1fr) minmax(0, 4.9fr);
+  gap: clamp(2rem, 5vw, 4rem);
   align-items: center;
-  padding-bottom: clamp(2.25rem, 4.5vw, 3.35rem);
-  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: clamp(2rem, 4vw, 3rem);
 }
 .journal-masthead.is-solo {
   grid-template-columns: minmax(0, 1fr);
@@ -401,10 +407,10 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 0.85rem;
+  padding: 0.3rem 0.88rem;
   border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent-pop) 22%, transparent);
+  background: var(--journal-paper);
+  border: 1px solid var(--journal-border);
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -426,7 +432,7 @@ input {
   letter-spacing: -0.026em;
   color: var(--text-hero);
   white-space: pre-line;
-  margin-bottom: 1.3rem;
+  margin-bottom: 1.25rem;
 }
 
 /* Signature 3：Hero 末行手绘感弧线双色重点线 */
@@ -455,41 +461,39 @@ input {
   line-height: 1.78;
   color: var(--text-muted);
   max-width: 39rem;
-  margin-bottom: 1.85rem;
+  margin-bottom: 1.7rem;
 }
 
 .journal-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem 1.15rem;
+  gap: 0.85rem 1rem;
 }
 .journal-btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
   min-height: 2.75rem;
-  padding: 0 1.35rem;
+  padding: 0 1.38rem;
   border-radius: var(--radius-md);
-  border: 0;
-  background: var(--accent-gradient);
+  border: 1px solid transparent;
+  background: var(--accent);
   color: var(--accent-contrast);
   font-size: var(--fs-ui);
   font-weight: 650;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: var(--shadow-accent);
   transition:
     transform var(--motion-spring) var(--ease-spring),
-    box-shadow var(--motion-fast) var(--ease-standard),
-    filter var(--motion-fast) var(--ease-standard);
+    background-color var(--motion-fast) var(--ease-standard);
 }
 .journal-btn-primary:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.05);
+  background: var(--accent-hover);
+  transform: translateY(-1px);
 }
 .journal-btn-primary:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 .journal-btn-primary .btn-arrow {
   display: inline-block;
@@ -504,15 +508,14 @@ input {
   align-items: center;
   gap: 0.4rem;
   min-height: 2.75rem;
-  padding: 0 1.15rem;
+  padding: 0 1.2rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
   font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--text-main);
   text-decoration: none;
-  box-shadow: var(--shadow-soft);
   transition:
     color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -521,38 +524,57 @@ input {
 }
 .journal-link-secondary:hover {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent-pop) 36%, var(--border-strong));
-  background: var(--accent-soft);
+  border-color: var(--accent);
   transform: translateY(-1px);
+}
+
+/* 首页 Hero 底部 3 点创作切片元信息条 */
+.journal-slice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  margin-top: 1.5rem;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.journal-slice-bar strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-hero);
+}
+.journal-slice-bar time {
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  font-weight: 550;
+}
+.journal-slice-bar .slice-sep {
+  color: var(--text-dim);
+  opacity: 0.65;
 }
 
 .journal-masthead-aside {
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
+  gap: 1rem;
   min-width: 0;
 }
 
-/* Signature 2：双色渐变交互 3D 地形容器 */
+/* Signature 2：利落精装 3D 地形展台（纯净底板 + 清晰实边，无脏雾光晕） */
 .topo-figure {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid color-mix(in srgb, var(--accent-pop) 18%, var(--border-subtle));
-  border-radius: var(--radius-xl);
-  background:
-    radial-gradient(circle at 16% 18%, var(--accent-halo), transparent 56%),
-    radial-gradient(circle at 86% 84%, var(--accent-2-halo), transparent 54%),
-    var(--bg-surface-elevated);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--journal-border);
+  border-radius: var(--journal-paper-radius);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   overflow: hidden;
-  transition:
-    border-color var(--motion-base) var(--ease-standard),
-    box-shadow var(--motion-base) var(--ease-standard);
+  transition: border-color var(--motion-base) var(--ease-standard);
 }
 .topo-figure:hover {
-  border-color: color-mix(in srgb, var(--accent-pop) 36%, var(--border-strong));
-  box-shadow: var(--shadow-lift);
+  border-color: var(--journal-border-hover);
 }
 .topo-fallback {
   position: absolute;
@@ -579,23 +601,103 @@ input {
   opacity: 1;
 }
 
+.topo-hud {
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-dim);
+}
+.topo-hud-top {
+  top: 0.78rem;
+}
+.topo-hud-bottom {
+  bottom: 0.72rem;
+}
+.topo-hud-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--journal-paper) 84%, transparent);
+  border: 1px solid var(--journal-border);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.topo-hud-cross {
+  color: var(--accent-pop);
+  font-weight: 700;
+}
+.topo-hud-ticks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+.topo-hud-ticks span {
+  display: inline-block;
+  width: 0.35rem;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--journal-border-hover);
+}
+.topo-hud-ticks span:nth-child(2) {
+  width: 0.7rem;
+  background: var(--accent-pop);
+}
+.topo-hud-ticks span:nth-child(3) {
+  background: var(--accent-pop-2);
+}
+.topo-hud-coord {
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  background: var(--journal-paper);
+  padding: 0.12rem 0.36rem;
+  border-radius: var(--radius-xs);
+}
+.topo-hud-hint {
+  opacity: 0;
+  padding: 0.12rem 0.48rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--journal-paper) 82%, transparent);
+  border: 1px solid var(--journal-border);
+  color: var(--text-muted);
+  transition: opacity var(--motion-surface) var(--ease-standard);
+}
+.topo-figure.is-live .topo-hud-hint {
+  opacity: 0.92;
+}
+
 .journal-focus-note {
-  padding: 0.95rem 1.15rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--accent-pop) 18%, var(--border-subtle));
-  background: linear-gradient(
-    135deg,
-    var(--accent-soft) 0%,
-    var(--accent-2-soft) 52%,
-    var(--bg-surface-elevated) 100%
-  );
-  box-shadow: var(--shadow-soft);
+  position: relative;
+  padding: 1rem 1.2rem 1rem 1.3rem;
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+}
+.journal-focus-note::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0.95rem;
+  bottom: 0.95rem;
+  width: 3px;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--accent);
 }
 .focus-note-head {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.38rem;
 }
 .focus-note-icon {
   color: var(--accent);
@@ -614,10 +716,154 @@ input {
 }
 
 /* --------------------------------------------------------------------------
-   鲜活出版目录流 (Vivid Editorial Stream) 与柔光精选领衔卡
+   Topic Atlas — 首页五大知识领域探索带（专属技术线稿 + 真实近 6 月发文微趋势）
+   -------------------------------------------------------------------------- */
+.topic-atlas {
+  padding-block: 0.5rem clamp(2.1rem, 4vw, 3rem);
+}
+.topic-atlas-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+.topic-atlas-head h2 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-hero);
+  letter-spacing: -0.01em;
+}
+.topic-atlas-sub {
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+}
+
+.topic-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+.topic-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 8.15rem;
+  padding: 1rem 1.05rem 0.92rem;
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+  text-decoration: none;
+  color: var(--text-main);
+  transition:
+    transform var(--motion-spring) var(--ease-spring),
+    box-shadow var(--motion-surface) var(--ease-enter),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.topic-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px 1rem auto;
+  height: 2.5px;
+  border-radius: 0 0 var(--radius-full) var(--radius-full);
+  background: var(--category-color, var(--accent));
+  opacity: 0.45;
+  transition: opacity var(--motion-fast) var(--ease-standard), inset var(--motion-surface) var(--ease-enter);
+}
+.topic-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--journal-shadow-lift);
+  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 44%, var(--journal-border-hover));
+}
+.topic-card:hover::before {
+  opacity: 1;
+  inset: -1px 0.6rem auto;
+}
+.topic-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.72rem;
+}
+.topic-icon-seat {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--category-color, var(--accent)) var(--tint-strength), transparent);
+  color: var(--category-color, var(--accent));
+  flex-shrink: 0;
+  transition: transform var(--motion-spring) var(--ease-spring);
+}
+.topic-card:hover .topic-icon-seat {
+  transform: scale(1.08) rotate(-3deg);
+}
+.topic-sparkline {
+  color: var(--category-color, var(--accent));
+  flex-shrink: 0;
+}
+.topic-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+.topic-card-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-hero);
+  line-height: 1.3;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+.topic-card:hover .topic-card-title {
+  color: var(--category-color, var(--accent));
+}
+.topic-card-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.72rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--journal-border);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.topic-card-count {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.topic-card-arrow {
+  color: var(--category-color, var(--accent));
+  font-weight: 700;
+  transition: transform var(--motion-spring) var(--ease-spring);
+}
+.topic-card:hover .topic-card-arrow {
+  transform: translate(2px, -2px);
+}
+
+/* --------------------------------------------------------------------------
+   立体实体文章卡片流 (Layered Entry Cards) 与精选装订领衔卡
    -------------------------------------------------------------------------- */
 .journal-section {
-  padding-top: clamp(2.25rem, 4.5vw, 3.25rem);
+  padding-top: 0.25rem;
 }
 .journal-section-head {
   display: flex;
@@ -625,11 +871,11 @@ input {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem 1.25rem;
-  margin-bottom: 1.35rem;
+  margin-bottom: 1.15rem;
 }
 .journal-section-head h2 {
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: var(--text-hero);
   letter-spacing: -0.01em;
@@ -652,35 +898,39 @@ input {
 }
 
 .entry-lead {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
   gap: clamp(1.5rem, 3.6vw, 3rem);
   align-items: center;
-  padding: clamp(1.4rem, 3vw, 2.15rem);
-  margin-bottom: 1.15rem;
-  border-radius: var(--radius-xl);
-  border: 1px solid color-mix(in srgb, var(--category-color, var(--accent)) 18%, var(--border-subtle));
-  background: linear-gradient(
-    148deg,
-    color-mix(in srgb, var(--category-color, var(--accent)) 7%, var(--bg-surface-elevated)) 0%,
-    var(--bg-surface-elevated) 56%
-  );
-  box-shadow: var(--shadow-soft);
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  margin-bottom: var(--journal-card-gap);
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   transition:
     transform var(--motion-surface) var(--ease-enter),
-    box-shadow var(--motion-surface) var(--ease-enter),
     border-color var(--motion-fast) var(--ease-standard);
+}
+.entry-lead::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: var(--journal-paper-radius) var(--journal-paper-radius) 0 0;
+  background: var(--category-color, var(--accent));
+  pointer-events: none;
 }
 .entry-lead:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
-  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 36%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 45%, var(--journal-border-hover));
 }
 .entry-lead.no-cover {
   grid-template-columns: minmax(0, 1fr);
 }
 .entry-lead.no-cover > div {
-  max-width: 50rem;
+  max-width: 52rem;
 }
 .entry-lead-kicker {
   display: flex;
@@ -743,9 +993,9 @@ input {
 .entry-lead-media {
   display: block;
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-inset);
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   aspect-ratio: 16 / 10;
 }
 .entry-lead-media img {
@@ -759,39 +1009,78 @@ input {
   transform: scale(1.03);
 }
 
+/* 普通文章流：独立立体浮层纸面卡 + 左侧分类短色签 + 主次日期栏 */
 .entry-stream {
   display: flex;
   flex-direction: column;
+  gap: var(--journal-card-gap);
 }
 .entry-row {
+  position: relative;
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
-  gap: 0.75rem clamp(1.25rem, 3vw, 2.5rem);
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem clamp(1.25rem, 2.8vw, 2rem);
   align-items: start;
-  margin-inline: -0.85rem;
-  padding: clamp(1.25rem, 2.4vw, 1.65rem) 0.85rem;
-  border-radius: var(--radius-lg);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 1.45rem 1.7rem;
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   transition:
-    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-surface) var(--ease-enter),
+    box-shadow var(--motion-surface) var(--ease-enter),
     border-color var(--motion-fast) var(--ease-standard);
 }
+/* 左侧局部短色签（3px × 32px，悬停延展至 54px） */
+.entry-row::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 1.5rem;
+  width: 3px;
+  height: 2rem;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--category-color, var(--accent));
+  opacity: 0.72;
+  transition:
+    height var(--motion-spring) var(--ease-spring),
+    opacity var(--motion-fast) var(--ease-standard);
+}
 .entry-row:hover {
-  background: color-mix(in srgb, var(--category-color, var(--accent)) 5%, var(--bg-surface-elevated));
-  border-bottom-color: transparent;
+  transform: translateY(-2px);
+  box-shadow: var(--journal-shadow-lift);
+  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 36%, var(--journal-border-hover));
 }
-.entry-stream > :first-child.entry-row {
-  border-top: 1px solid var(--border-subtle);
+.entry-row:hover::before {
+  height: 3.35rem;
+  opacity: 1;
 }
-.entry-stream > :last-child.entry-row,
-.entry-stream > :last-child .entry-row {
-  border-bottom: 0;
-}
+
 .entry-date-col {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding-top: 0.25rem;
+  gap: 0.4rem;
+  padding-top: 0.1rem;
+  padding-right: 0.85rem;
+  border-right: 1px solid var(--journal-border);
+}
+.entry-date-stack {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.entry-date-md {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-hero);
+  letter-spacing: -0.02em;
+}
+.entry-date-yr {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  margin-top: 0.12rem;
 }
 .entry-date {
   font-family: var(--font-mono);
@@ -819,7 +1108,7 @@ input {
   gap: 0.35rem 0.8rem;
   font-size: var(--fs-caption);
   color: var(--text-muted);
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.42rem;
 }
 .entry-cat-link {
   display: inline-flex;
@@ -848,7 +1137,7 @@ input {
   line-height: 1.36;
   letter-spacing: -0.015em;
   color: var(--text-hero);
-  margin-bottom: 0.48rem;
+  margin-bottom: 0.45rem;
 }
 .entry-title a {
   color: inherit;
@@ -866,7 +1155,7 @@ input {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  max-width: 44rem;
+  max-width: 48rem;
 }
 .entry-foot {
   display: flex;
@@ -883,19 +1172,22 @@ input {
   gap: 0.35rem 0.45rem;
 }
 .entry-tags a {
-  padding: 0.14rem 0.52rem;
+  padding: 0.14rem 0.54rem;
   border-radius: var(--radius-full);
-  background: var(--bg-inset);
+  background: var(--journal-surface);
+  border: 1px solid var(--journal-border);
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
   color: var(--text-muted);
   text-decoration: none;
   transition:
     color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
 }
 .entry-tags a:hover {
   color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent-pop) 32%, var(--journal-border));
   background: var(--accent-soft);
 }
 .entry-read-link {
@@ -923,14 +1215,14 @@ input {
 
 .entry-thumb {
   display: block;
-  width: 9.5rem;
+  width: 9rem;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-md);
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-inset);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   flex-shrink: 0;
-  margin-top: 0.2rem;
+  margin-top: 0.15rem;
 }
 .entry-thumb img {
   width: 100%;
@@ -943,7 +1235,7 @@ input {
   transform: scale(1.04);
 }
 
-/* 含蓄的手写/整理内容形式标识（克制不喧宾夺主） */
+/* 含蓄的手写/整理内容形式标识 */
 .origin-badge {
   display: inline-flex;
   align-items: center;
@@ -970,18 +1262,21 @@ a.origin-badge:hover {
 }
 
 /* --------------------------------------------------------------------------
-   出版索引与作者坐标带
+   出版索引与作者坐标带（支持 3 列与首页去重 2 列）
    -------------------------------------------------------------------------- */
 .journal-index-band {
-  margin-top: clamp(3rem, 6vw, 4.5rem);
-  padding: clamp(1.75rem, 3.5vw, 2.5rem);
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
-  box-shadow: var(--shadow-soft);
+  margin-top: clamp(2.75rem, 5.5vw, 4rem);
+  padding: clamp(1.65rem, 3.2vw, 2.35rem);
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
   gap: clamp(1.75rem, 4vw, 3rem);
+}
+.journal-index-band.is-two-col {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
 }
 .index-col h3 {
   font-family: var(--font-display);
@@ -1002,8 +1297,8 @@ a.origin-badge:hover {
   height: 2.85rem;
   border-radius: var(--radius-full);
   object-fit: cover;
-  border: 2px solid color-mix(in srgb, var(--accent-pop) 28%, var(--border-subtle));
-  background: var(--bg-surface);
+  border: 2px solid color-mix(in srgb, var(--accent-pop) 28%, var(--journal-border));
+  background: var(--journal-surface);
   flex-shrink: 0;
 }
 .index-author-head strong {
@@ -1033,10 +1328,10 @@ a.origin-badge:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
-  padding: 0.25rem 0.65rem;
+  padding: 0.25rem 0.68rem;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   font-size: var(--fs-caption);
   font-weight: 550;
   color: var(--text-main);
@@ -1048,7 +1343,7 @@ a.origin-badge:hover {
 }
 .index-socials a:hover {
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent-pop) 34%, transparent);
+  border-color: color-mix(in srgb, var(--accent-pop) 34%, var(--journal-border));
   background: var(--accent-soft);
 }
 
@@ -1093,23 +1388,26 @@ a.origin-badge:hover {
 .index-tag-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.42rem;
   margin-bottom: 1.25rem;
 }
 .index-tag-list a {
-  padding: 0.18rem 0.58rem;
+  padding: 0.2rem 0.6rem;
   border-radius: var(--radius-full);
-  background: var(--bg-inset);
+  background: var(--journal-surface);
+  border: 1px solid var(--journal-border);
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
   color: var(--text-muted);
   text-decoration: none;
   transition:
     color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
 }
 .index-tag-list a:hover {
   color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent-pop) 30%, var(--journal-border));
   background: var(--accent-soft);
 }
 .index-series-list {
@@ -1132,12 +1430,25 @@ a.origin-badge:hover {
 }
 
 /* --------------------------------------------------------------------------
-   子页面通用刊头与筛选条 (博文、归档、友链)
+   子页面通用柔彩立体刊头卡、独立筛选工作条、归档年份纸面与友链浮卡
    -------------------------------------------------------------------------- */
 .page-editorial-head {
-  padding-bottom: clamp(1.5rem, 3vw, 2.2rem);
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: clamp(1.5rem, 3vw, 2.2rem);
+  position: relative;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+  margin-bottom: 1.25rem;
+}
+.page-editorial-head::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: var(--journal-paper-radius) var(--journal-paper-radius) 0 0;
+  background: var(--accent);
+  pointer-events: none;
 }
 .page-editorial-head-top {
   display: flex;
@@ -1155,18 +1466,23 @@ a.origin-badge:hover {
   color: var(--text-hero);
 }
 .page-editorial-head p {
-  margin-top: 0.65rem;
+  margin-top: 0.6rem;
   font-size: var(--fs-ui);
   line-height: 1.72;
   color: var(--text-muted);
-  max-width: 40rem;
+  max-width: 42rem;
 }
 
 .posts-filter-shell {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  margin-top: 1.45rem;
+  gap: 0.85rem;
+  padding: 1.05rem 1.25rem;
+  margin-bottom: 1.35rem;
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
 }
 .posts-filter-row {
   display: flex;
@@ -1187,8 +1503,8 @@ a.origin-badge:hover {
   gap: 0.4rem;
   padding: 0.36rem 0.78rem;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   color: var(--text-muted);
   font-size: var(--fs-meta);
   font-weight: 550;
@@ -1201,7 +1517,7 @@ a.origin-badge:hover {
 }
 .post-filter:hover {
   color: var(--text-hero);
-  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 36%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--category-color, var(--accent)) 36%, var(--journal-border-hover));
   transform: translateY(-1px);
 }
 .post-filter[aria-pressed='true'] {
@@ -1245,33 +1561,33 @@ a.origin-badge:hover {
   height: 2.35rem;
   padding: 0 0.85rem 0 2.25rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   color: var(--text-hero);
   font-size: var(--fs-meta);
-  box-shadow: var(--shadow-soft);
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
 .posts-search-box input:focus {
   outline: none;
   border-color: var(--accent);
+  background: var(--journal-paper);
 }
 .posts-search-box input::placeholder {
   color: var(--text-dim);
 }
 
-/* 归档年表 (Vivid Chronicle) */
+/* 归档年表：每年一张精装浮层纸面，内部紧凑年表条 */
 .archive-years-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  margin-top: 1.25rem;
+  margin-top: 1.15rem;
 }
 .archive-years-nav a {
-  padding: 0.24rem 0.7rem;
+  padding: 0.26rem 0.72rem;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -1291,14 +1607,21 @@ a.origin-badge:hover {
 .archive-year-group {
   display: grid;
   grid-template-columns: 9.5rem minmax(0, 1fr);
-  gap: 1rem clamp(1.5rem, 4vw, 3rem);
-  padding-block: clamp(1.5rem, 3vw, 2.35rem);
-  border-bottom: 1px solid var(--border-subtle);
-  scroll-margin-top: 5rem;
+  gap: 1rem clamp(1.5rem, 3.6vw, 2.75rem);
+  padding: clamp(1.4rem, 2.8vw, 2rem);
+  margin-bottom: 1.25rem;
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
+  scroll-margin-top: 5.25rem;
+}
+.archive-year-group:last-child {
+  margin-bottom: 0;
 }
 .archive-year-sticky {
   position: sticky;
-  top: 5.25rem;
+  top: 5.5rem;
   align-self: start;
 }
 .archive-year-sticky h2 {
@@ -1310,11 +1633,15 @@ a.origin-badge:hover {
   font-variant-numeric: tabular-nums;
 }
 .archive-year-sticky small {
-  display: block;
-  margin-top: 0.35rem;
+  display: inline-block;
+  margin-top: 0.45rem;
+  padding: 0.14rem 0.52rem;
+  border-radius: var(--radius-full);
+  background: var(--journal-surface);
+  border: 1px solid var(--journal-border);
   font-family: var(--font-mono);
   font-size: var(--fs-caption);
-  color: var(--text-dim);
+  color: var(--text-muted);
 }
 .archive-list {
   display: flex;
@@ -1325,17 +1652,17 @@ a.origin-badge:hover {
   grid-template-columns: 4.25rem minmax(0, 1fr) auto;
   gap: 0.5rem 1.25rem;
   align-items: baseline;
-  margin-inline: -0.75rem;
-  padding: 0.85rem 0.75rem;
+  margin-inline: -0.65rem;
+  padding: 0.85rem 0.65rem;
   border-radius: var(--radius-md);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--journal-border);
   text-decoration: none;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
 }
 .archive-item:hover {
-  background: var(--bg-hover);
+  background: var(--journal-surface);
 }
 .archive-list > :last-child {
   border-bottom: 0;
@@ -1376,17 +1703,17 @@ a.origin-badge:hover {
 .friends-directory {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem 1.5rem;
+  gap: 1rem 1.25rem;
 }
 .friend-row {
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  padding: 1.15rem 1.2rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
-  box-shadow: var(--shadow-soft);
+  padding: 1.2rem 1.3rem;
+  border-radius: var(--journal-card-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   text-decoration: none;
   transition:
     transform var(--motion-surface) var(--ease-enter),
@@ -1395,16 +1722,16 @@ a.origin-badge:hover {
 }
 .friend-row:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
-  border-color: color-mix(in srgb, var(--accent-pop) 34%, var(--border-strong));
+  box-shadow: var(--journal-shadow-lift);
+  border-color: color-mix(in srgb, var(--accent-pop) 34%, var(--journal-border-hover));
 }
 .friend-avatar {
   width: 2.85rem;
   height: 2.85rem;
   border-radius: var(--radius-md);
   object-fit: cover;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-surface);
   display: grid;
   place-items: center;
   color: var(--accent);
@@ -1438,12 +1765,12 @@ a.origin-badge:hover {
   color: var(--text-muted);
 }
 .friends-colophon {
-  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  margin-top: clamp(2rem, 4.5vw, 3rem);
   padding: 1.5rem 1.75rem;
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--journal-paper-radius);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   max-width: 44rem;
 }
 .friends-colophon-head {
@@ -1484,9 +1811,10 @@ a.origin-badge:hover {
 
 .empty-journal-state {
   padding: 3rem 1.5rem;
-  border-radius: var(--radius-xl);
-  border: 1px dashed var(--border-strong);
-  background: var(--bg-surface);
+  border-radius: var(--journal-paper-radius);
+  border: 1px dashed var(--journal-border-hover);
+  background: var(--journal-paper);
+  box-shadow: var(--journal-shadow-paper);
   text-align: center;
 }
 .empty-journal-state h2 {
@@ -1502,7 +1830,7 @@ a.origin-badge:hover {
   margin-bottom: 1.15rem;
 }
 
-/* 右下角灵动回到顶部按钮 */
+/* 右下角灵动回到顶部浮钮 */
 .back-to-top-btn {
   position: fixed;
   right: 1.5rem;
@@ -1511,8 +1839,8 @@ a.origin-badge:hover {
   width: 2.55rem;
   height: 2.55rem;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
+  border: 1px solid var(--journal-border);
+  background: var(--journal-float);
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
@@ -1522,7 +1850,7 @@ a.origin-badge:hover {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(10px);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--journal-shadow-float);
   transition:
     opacity var(--motion-base) var(--ease-standard),
     visibility var(--motion-base) var(--ease-standard),
@@ -1539,8 +1867,8 @@ a.origin-badge:hover {
 }
 .back-to-top-btn:hover {
   color: var(--accent);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent-pop) 36%, transparent);
+  background: var(--journal-paper);
+  border-color: var(--accent);
   transform: translateY(-3px);
 }
 
@@ -1553,7 +1881,7 @@ a.origin-badge:hover {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-subtle);
+  background: var(--journal-border-hover);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -1561,6 +1889,12 @@ a.origin-badge:hover {
 }
 
 /* 响应式断点 */
+@media (max-width: 1024px) {
+  .topic-atlas-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .journal-masthead {
     grid-template-columns: minmax(0, 1fr);
@@ -1569,7 +1903,8 @@ a.origin-badge:hover {
   .entry-lead {
     grid-template-columns: minmax(0, 1fr);
   }
-  .journal-index-band {
+  .journal-index-band,
+  .journal-index-band.is-two-col {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .archive-year-group {
@@ -1585,9 +1920,6 @@ a.origin-badge:hover {
 }
 
 @media (max-width: 720px) {
-  .home-ambient-wash {
-    inset: -2rem 0 auto;
-  }
   .site-header-inner {
     height: auto;
     flex-wrap: wrap;
@@ -1606,8 +1938,9 @@ a.origin-badge:hover {
     flex-basis: 100%;
     justify-content: flex-start;
     gap: 0.4rem;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--journal-border);
     padding-top: 0.35rem;
+    padding-bottom: 0.25rem;
   }
   .site-nav-link {
     height: 2.15rem;
@@ -1626,30 +1959,53 @@ a.origin-badge:hover {
     width: 2.2rem;
     justify-content: center;
   }
+  .topic-atlas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .topic-atlas-grid > .topic-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .entry-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.45rem;
-    margin-inline: 0;
-    padding-inline: 0.55rem;
+    gap: 0.55rem;
+    padding: 1.15rem 1.2rem;
   }
-  .archive-item {
-    margin-inline: 0;
-    padding-inline: 0.45rem;
-    grid-template-columns: 3.6rem minmax(0, 1fr);
-  }
-  .archive-item-meta {
-    grid-column: 2;
+  .entry-row::before {
+    top: 1.15rem;
+    height: 1.65rem;
   }
   .entry-date-col {
     flex-direction: row;
     align-items: center;
     padding-top: 0;
+    padding-right: 0;
+    border-right: 0;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--journal-border);
+  }
+  .entry-date-stack {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  .entry-date-yr {
+    margin-top: 0;
   }
   .entry-thumb {
     width: 100%;
-    margin-top: 0.5rem;
+    margin-top: 0.4rem;
+  }
+  .archive-item {
+    margin-inline: 0;
+    padding-inline: 0.35rem;
+    grid-template-columns: 3.6rem minmax(0, 1fr);
+  }
+  .archive-item-meta {
+    grid-column: 2;
   }
   .journal-index-band,
+  .journal-index-band.is-two-col,
   .friends-directory {
     grid-template-columns: minmax(0, 1fr);
   }
