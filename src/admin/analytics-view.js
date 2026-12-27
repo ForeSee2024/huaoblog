@@ -84,16 +84,24 @@ function dailyChart(daily = [], selectedDay = '') {
   // One coordinate system for both tracks. Only the Y scale changes.
   const x = i => i * 10 + 5;
   const height = (value, peak) => peak ? round(amount(value) / peak * 100) : 0;
+  // Gradients share each bar's own bounding box. Keep the SVG heights and
+  // baseline exact even when a bar is shorter than its corner radius.
+  const pvPaint = `<defs>
+    <linearGradient id="studio-pv-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--pv-ink)"/>
+      <stop offset="1" stop-color="var(--pv-base)"/>
+    </linearGradient>
+  </defs>`;
   const pv = daily.map((item, i) => {
     const h = height(item.views, traffic);
-    return `<rect class="analytics-pv" x="${x(i) - 3.5}" y="${round(100 - h)}" width="7" height="${h}"/>`;
+    return `<rect class="analytics-pv" fill="url(#studio-pv-fill)" rx=".65" ry="2.4" x="${x(i) - 3.5}" y="${round(100 - h)}" width="7" height="${h}"/>`;
   }).join('');
   const uvY = item => round(100 - height(item.visitors, traffic));
   const uv = n === 1 ? `3,${uvY(daily[0])} 7,${uvY(daily[0])}`
     : daily.map((item, i) => `${x(i)},${uvY(item)}`).join(' ');
   const duration = daily.map((item, i) => {
     const h = height(item.avgReadSeconds, seconds);
-    return `<rect class="analytics-duration" x="${x(i) - 2}" y="${round(100 - h)}" width="4" height="${h}"/>`;
+    return `<rect class="analytics-duration" rx=".45" ry="2" x="${x(i) - 2}" y="${round(100 - h)}" width="4" height="${h}"/>`;
   }).join('');
   function track(key, peak, marks) {
     return `<div class="analytics-track" data-analytics-track="${key}" aria-hidden="true">
@@ -101,10 +109,13 @@ function dailyChart(daily = [], selectedDay = '') {
       <svg class="analytics-trend-svg" viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none">${marks}</svg>
     </div>`;
   }
+  // A thin outline keeps the UV line distinct even where it crosses PV.
+  const line = traffic ? `<polyline class="analytics-uv-edge" vector-effect="non-scaling-stroke" points="${uv}"/>
+    <polyline class="analytics-uv" vector-effect="non-scaling-stroke" points="${uv}"/>` : '';
   const points = daily.map((item, i) => {
     const label = [item.day, ...dayValues(item, true)].join('，');
     return `<button type="button" data-action="analytics-day" data-day="${e(item.day)}" aria-label="${e(label)}"
-      aria-pressed="${i === selected}" tabindex="${i === current ? 0 : -1}"></button>`;
+      style="--uv-position:${uvY(item) / 100}" aria-pressed="${i === selected}" tabindex="${i === current ? 0 : -1}"></button>`;
   }).join('');
   const ticks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])].map(i =>
     `<time datetime="${e(daily[i].day)}" style="left:${round((i + .5) / n * 100)}%">${e(daily[i].day.slice(5))}</time>`).join('');
@@ -118,8 +129,8 @@ function dailyChart(daily = [], selectedDay = '') {
       <div class="analytics-day-detail" id="analytics-day-detail" aria-live="polite" aria-atomic="true">${analyticsDaySummary(daily[current])}</div>
       <button type="button" data-analytics-step="1" aria-label="后一天" ${current === n - 1 ? 'disabled' : ''}>→</button>
     </div>
-    <div class="analytics-plot" data-analytics-plot style="--days:${n};--cursor:${round((current + .5) / n * 100)}%">
-      ${track('traffic', traffic, pv + (traffic ? `<polyline class="analytics-uv" vector-effect="non-scaling-stroke" points="${uv}"/>` : ''))}
+    <div class="analytics-plot" data-analytics-plot data-has-traffic="${traffic > 0}" style="--days:${n};--cursor:${round((current + .5) / n * 100)}%">
+      ${track('traffic', traffic, pvPaint + pv + line)}
       ${track('duration', seconds, duration)}
       <span data-analytics-cursor aria-hidden="true"><svg viewBox="0 0 12 8" width="12" height="8"><path d="M1 1 6 6 11 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span>
       <div class="analytics-targets" role="group" aria-label="按日查看，左右方向键切换，Home 和 End 到首尾，Esc 取消固定">${points}</div>
@@ -138,7 +149,7 @@ function hourlyChart(hourly = []) {
     <h3>24 小时活跃时段分布 <small>北京时间 · 按浏览量着色</small></h3>
     <div class="analytics-heat" aria-hidden="true">${hours.map(item => {
       const intensity = peak ? round(item.views / peak * 100) : 0;
-      return `<span style="--heat:${intensity}%" title="${item.hour} 时 · ${item.views} 次浏览 · ${item.visitors} 人次"><i></i>${item.hour}</span>`;
+      return `<span style="--heat:${intensity}%" data-active="${item.views > 0}" title="${item.hour} 时 · ${item.views} 次浏览 · ${item.visitors} 人次"><i></i>${item.hour}</span>`;
     }).join('')}</div>
     <details><summary>${peak ? `高峰 ${hours.filter(item => item.views === peak).map(item => item.hour).join('、')} 时 · ${count(peak)} 次浏览` : '暂无时段记录'} · 查看逐时数据</summary>
       <ul>${hours.map(item => `<li>${item.hour} 时　${count(item.views)} 次 / ${count(item.visitors)} 人次</li>`).join('')}</ul>
@@ -198,7 +209,7 @@ export function analyticsPostRows(posts = [], options = {}) {
         ? `<button type="button" data-action="edit-post" data-slug="${e(post.slug)}" data-status="published">${e(post.title)}</button>`
         : e(post.title);
       const state = post.status === 'published' ? '' : post.status === 'archived' ? '已进回收站' : '已清除';
-      return `<tr><th scope="row">${title}<small>${e(post.category || '未分类')} ${e(String(post.pubDate || '').slice(0, 10))}
+      return `<tr><th scope="row">${title}<small><span class="analytics-category" data-category="${e(post.category || '')}">${e(post.category || '未分类')}</span> ${e(String(post.pubDate || '').slice(0, 10))}
         ${post.origin ? originBadge(post) : ''} ${state}</small></th>
         ${periodCells(post.rangeViews, post.rangeVisitors, post.rangeAvgReadSeconds, post.rangeCompletedReads, post.rangeCompletionRate)}
         ${periodCells(post.totalViews, post.totalVisitors, post.avgReadSeconds, post.completedReads, post.completionRate)}

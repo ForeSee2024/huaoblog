@@ -66,8 +66,8 @@ const socialLinks = site.socialLinks.flatMap((link) => {
     <ul class="index-cat-list">
       {categoryList.map((cat) => (
         <li>
-          <a href={`/posts?cat=${encodeURIComponent(cat.name)}`}>
-            <span>{cat.name}</span>
+          <a href={`/posts?cat=${encodeURIComponent(cat.name)}`} data-category={cat.name}>
+            <span class="index-cat-name"><span class="category-dot" aria-hidden="true"></span><span>{cat.name}</span></span>
             <small>{cat.count}</small>
           </a>
         </li>

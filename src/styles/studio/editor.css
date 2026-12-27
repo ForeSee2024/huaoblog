@@ -63,7 +63,9 @@
   padding-block: clamp(2rem, 6cqi, 5rem) 1.25rem;
   font-size: var(--fs-body);
 }
-.editor-document-head textarea, .editor-canvas .markdown-source {
+/* Outrank foundation's generic textarea rules without touching the proof. */
+#article-form .editor-document-head textarea,
+#article-form .editor-canvas .markdown-source {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -76,7 +78,7 @@
   resize: none;
   scroll-margin-block-start: calc(var(--editor-inset) + 7rem);
 }
-.editor-document-head textarea {
+#article-form .editor-document-head textarea {
   margin: 0;
   padding: .25rem 0;
   field-sizing: content;
@@ -84,13 +86,13 @@
   font: inherit;
   line-height: 1.7;
 }
-.editor-document-head .article-title-input {
+#article-form .editor-document-head .article-title-input {
   color: var(--text-hero);
-  font: 600 var(--fs-title)/var(--leading-heading) var(--font-editorial);
-  letter-spacing: -.008em;
+  font: 700 var(--fs-title)/1.22 var(--font-display);
+  letter-spacing: -.022em;
   min-height: 1.55em;
 }
-.editor-document-head .article-description-input {
+#article-form .editor-document-head .article-description-input {
   margin-top: .75rem;
   min-height: 3.95em;
   color: var(--text-muted);
@@ -105,7 +107,15 @@
   font-variant-numeric: tabular-nums;
   column-gap: 1rem;
 }
-.editor-meta-counters { justify-content: flex-end; padding-top: .5rem; }
+.editor-meta-counters { justify-content: flex-end; padding-top: .5rem; align-items: center; }
+.editor-meta-counters::before {
+  content: "";
+  margin-right: auto;
+  width: 2rem;
+  height: .22rem;
+  border-radius: var(--radius-full);
+  background: var(--accent-gradient-vivid);
+}
 .editor-bottom {
   border-top: 1px solid var(--border-subtle);
   padding-block: .875rem;
@@ -134,9 +144,12 @@
   z-index: 5;
   justify-content: space-between;
   gap: .35rem .75rem;
-  padding-block: .4rem;
-  background: var(--bg-base);
-  border-block: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+  padding: .35rem .5rem;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
 }
 .editor-toolbar button {
   display: inline-flex;
@@ -159,7 +172,7 @@
   color: var(--text-hero);
   background-color: var(--bg-hover);
 }
-.editor-toolbar button:is([aria-selected="true"], [aria-expanded="true"]) {
+.editor-toolbar button[aria-expanded="true"] {
   color: var(--accent);
   background-color: var(--accent-soft);
 }
@@ -180,16 +193,61 @@
   flex: none;
 }
 .editor-modes, .inspector-switches { flex: none; }
+.editor-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  isolation: isolate;
+  position: relative;
+  background-color: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+.editor-modes button {
+  padding-inline: .45rem;
+  min-height: 2rem;
+  border-radius: calc(var(--radius-sm) - 2px);
+}
+.editor-modes button[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--accent);
+  background-color: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-soft);
+}
+@supports selector(:has(*)) {
+  .editor-modes::before {
+    content: "";
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    width: calc((100% - 6px) / 4);
+    z-index: -1;
+    border-radius: calc(var(--radius-sm) - 2px);
+    background-color: var(--bg-surface-elevated);
+    box-shadow: var(--shadow-soft);
+    transform: translateX(var(--mode-offset, 0%));
+    transition: transform var(--motion-surface) var(--ease-enter);
+  }
+  .editor-modes:has([data-mode="split"][aria-selected="true"]) { --mode-offset: 100%; }
+  .editor-modes:has([data-mode="markdown"][aria-selected="true"]) { --mode-offset: 200%; }
+  .editor-modes:has([data-mode="preview"][aria-selected="true"]) { --mode-offset: 300%; }
+  .editor-modes button[aria-selected="true"] { background: transparent; box-shadow: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor-toolbar .icon-button svg, .inspector-switches svg {
+    transition: transform var(--motion-spring) var(--ease-spring);
+  }
+  .editor-toolbar .icon-button:active svg { transform: scale(.88); }
+  .inspector-switches [aria-expanded="true"] svg { transform: scale(1.1); }
+}
 .inspector-switches { padding-inline-start: .5rem; border-left: 1px solid var(--border-subtle); }
 .editor-document:has([data-mode="preview"][aria-selected="true"]) :is(.editor-formats,.editor-document-head) {
   display: none;
 }
-.editor-document:has([data-mode="preview"][aria-selected="true"]) .editor-toolbar { border-top: 0; }
+.editor-document:has([data-mode="preview"][aria-selected="true"]) .editor-toolbar { margin-top: .75rem; }
 .editor-document:has([data-mode="split"][aria-selected="true"]) { --editor-width: 100%; }
 
 .editor-canvas { min-width: 0; min-height: 50svh; }
 .editor-canvas .loading-state { padding: 3.75rem 1.25rem; }
-.editor-canvas .markdown-source {
+#article-form .editor-canvas .markdown-source {
   font: 400 .96rem/1.92 var(--font-mono);
   tab-size: 2;
   padding: 1.6rem clamp(.375rem, 2.5cqi, 1.6rem) 3rem;
@@ -198,7 +256,22 @@
   resize: vertical;
 }
 #article-form .editor-canvas .markdown-source:focus-visible { outline-offset: -2px; }
-.editor-canvas .markdown-source.is-dragover {
+/* jumpToMarkdownLine selects the source heading before adding this class.
+   Only the selection and a slim edge respond. No value or caret mutation. */
+#markdown-source.source-echo-flash::selection {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #markdown-source.source-echo-flash {
+    animation: source-echo 600ms var(--ease-standard);
+  }
+  @keyframes source-echo {
+    0%, 25% { box-shadow: inset 4px 0 var(--accent-2); }
+    100% { box-shadow: inset 0 0 transparent; }
+  }
+}
+#article-form .editor-canvas .markdown-source.is-dragover {
   background-color: var(--bg-selected);
   outline: 2px dashed var(--accent);
   outline-offset: -5px;
@@ -209,7 +282,13 @@
   height: max(24rem, calc(100svh - var(--editor-inset) - 9rem));
 }
 .editor-split-left, .editor-split-right { min-width: 0; min-height: 0; }
-.editor-canvas .split-markdown-source { height: 100%; min-height: 0; resize: none; background: var(--bg-inset); }
+#article-form .editor-canvas .split-markdown-source {
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  background: var(--bg-inset);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
 .editor-split-right {
   border-left: 1px solid var(--border-subtle);
   padding-inline: clamp(1rem, 2.2cqi, 2rem);
@@ -303,6 +382,15 @@
   scrollbar-width: thin;
   font-size: var(--fs-ui);
 }
+@media (prefers-reduced-motion: no-preference) {
+  #article-form[data-inspector] .editor-inspector:not([hidden]) {
+    animation: inspector-enter var(--motion-surface) var(--ease-enter);
+  }
+  @keyframes inspector-enter {
+    from { opacity: 0; transform: translateX(.65rem); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
 .editor-inspector h2 {
   color: var(--text-hero);
   margin: 0 2.25rem 1.25rem 0;
@@ -316,6 +404,16 @@
 }
 .inspector-section .field, .inspector-section .toggle-row, .inspector-section details { margin-top: 1rem; }
 .inspector-section :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 0; }
+.editor-inspector label[for="field-category"]::before {
+  content: "";
+  display: inline-block;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: var(--category-color, var(--accent));
+  margin-right: .45rem;
+  vertical-align: .08em;
+}
 .editor-inspector summary { cursor: pointer; font-weight: 550; }
 .editor-inspector .field-hint, .editor-guide p {
   font-size: var(--fs-caption);
@@ -377,6 +475,14 @@
 }
 .outline-level { font: var(--fs-caption)/1.5 var(--font-mono); color: var(--text-dim); }
 .outline-jump-btn[aria-current] { color: var(--accent); background: var(--accent-soft); }
+.outline-jump-btn[aria-current] .outline-level { font-weight: 600; color: var(--accent); }
+
+@media (forced-colors: active) {
+  .editor-modes button[aria-selected="true"], .inspector-switches [aria-expanded="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 
 /* Zen preserves save, recovery, preview, keyboard controls and the exit. */
 body.editor-zen {
@@ -391,6 +497,8 @@ body.editor-zen .console-body { width: 100%; margin-inline-start: 0; padding-inl
 body.editor-zen .console-main { max-width: none; margin-inline: auto; }
 body.editor-zen .editor-heading { justify-content: center; border: 0; padding-block: .5rem; }
 body.editor-zen .editor-actions { margin-inline: auto; }
+body.editor-zen .editor-toolbar { box-shadow: none; background-color: var(--bg-base); }
+body.editor-zen .editor-meta-counters::before { background: var(--border-strong); }
 body.editor-zen .editor-document:not(:has(.editor-split-pane)) .editor-toolbar { max-width: var(--reading-stage); }
 
 @media (max-width: 72rem) {
@@ -417,15 +525,24 @@ body.editor-zen .editor-document:not(:has(.editor-split-pane)) .editor-toolbar {
     height: max(32rem, calc(100svh - var(--editor-inset) - 10rem));
   }
   .editor-split-right { border: 0; border-top: 1px solid var(--border-control); padding-inline: .75rem; }
-  .editor-canvas .split-markdown-source { padding: .9rem; }
+  #article-form .editor-canvas .split-markdown-source {
+    padding: .9rem;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
 }
 @container draft (width < 30rem) {
-  .editor-toolbar { column-gap: .25rem; }
+  .editor-toolbar { column-gap: .25rem; padding-inline: .25rem; }
+  .editor-modes { display: flex; max-width: 100%; overflow-x: auto; }
+  .editor-modes::before { display: none; }
+  .editor-modes button[aria-selected="true"] {
+    background: var(--bg-surface-elevated);
+    box-shadow: var(--shadow-soft);
+  }
   .editor-toolbar button { font-size: var(--fs-caption); min-height: 2.5rem; padding-inline: .3rem; }
   .inspector-switches { border: 0; padding: 0; margin-left: auto; }
   .inspector-switches svg, .editor-shortcuts-hint { display: none; }
   .editor-canvas .milkdown .ProseMirror { padding-inline: 1.25rem .25rem; }
-  .editor-canvas .markdown-source { font-size: 1rem; }
+  #article-form .editor-canvas .markdown-source { font-size: 1rem; }
 }
 @media (max-width: 42rem) {
   .editor-actions { margin: 0; width: 100%; gap: .35rem; }

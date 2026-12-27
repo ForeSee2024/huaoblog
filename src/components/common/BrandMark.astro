@@ -14,7 +14,7 @@ const { variant = 'mark', size = 24, class: className = '' } = Astro.props;
     height={Math.round((size * 8) / 12)}
     fill="none"
     stroke="currentColor"
-    stroke-width="1.5"
+    stroke-width="1.65"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
@@ -24,19 +24,23 @@ const { variant = 'mark', size = 24, class: className = '' } = Astro.props;
   </svg>
 ) : (
   <svg
-    viewBox="0 0 36 20"
-    width={Math.round((size * 36) / 20)}
+    viewBox="0 0 38 20"
+    width={Math.round((size * 38) / 20)}
     height={size}
     fill="none"
     stroke="currentColor"
-    stroke-width="1.65"
+    stroke-width="1.8"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
     class:list={['brand-ovo-mark', className]}
   >
-    <circle cx="7.5" cy="10" r="5.25" />
-    <path d="M14.5 7.2 18 13.4 21.5 7.2" class="brand-ovo-v" />
-    <circle cx="28.5" cy="10" r="5.25" />
+    <g class="ovo-eye ovo-eye-left">
+      <circle cx="7.5" cy="10" r="5.1" />
+    </g>
+    <path d="M15.2 7.2 19 13.5 22.8 7.2" class="brand-ovo-v" />
+    <g class="ovo-eye ovo-eye-right">
+      <circle cx="30.5" cy="10" r="5.1" />
+    </g>
   </svg>
 )}

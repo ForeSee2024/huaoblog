@@ -48,7 +48,7 @@ export const settings = siteSettings as SiteSettings;
 export function siteFor(currentSettings: SiteSettings) {
   return {
     ...currentSettings.identity,
-    fonts: 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap',
+    fonts: 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap',
   };
 }
 export const site = siteFor(settings);

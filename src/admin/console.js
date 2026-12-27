@@ -62,7 +62,8 @@ let currentRoute = "",
   splitPreviewTimer = 0,
   recovery = null,
   toastTimer,
-  recoveryTimer;
+  recoveryTimer,
+  sourceEchoTimer;
 let filters = { search: "", state: "all", category: "", tag: "", origin: "", sort: "newest" },
   mediaSearch = "",
   saving = false;
@@ -858,6 +859,8 @@ async function render(route) {
   const navWasOpen = document.body.classList.contains("nav-visible");
   destroyAnalytics();
   destroyEditorProof();
+  clearTimeout(sourceEchoTimer);
+  sourceEchoTimer = undefined;
   focusedPostIndex = -1;
   editorGeneration++;
   if (editor) {
@@ -1233,6 +1236,11 @@ function jumpToMarkdownLine(lineNum) {
   sourceEl.setSelectionRange(offset, offset + (lines[targetLine - 1]?.length || 0));
   const approxRatio = (targetLine - 1) / Math.max(1, lines.length);
   sourceEl.scrollTop = Math.max(0, approxRatio * sourceEl.scrollHeight - 80);
+  sourceEl.classList.remove("source-echo-flash");
+  void sourceEl.offsetWidth;
+  sourceEl.classList.add("source-echo-flash");
+  clearTimeout(sourceEchoTimer);
+  sourceEchoTimer = setTimeout(() => sourceEl.classList.remove("source-echo-flash"), 620);
   return true;
 }
 
