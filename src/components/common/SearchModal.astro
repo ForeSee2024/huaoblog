@@ -6,7 +6,7 @@
     </svg>
     <h2 id="search-title" class="sr-only">搜索文章</h2>
     <label class="sr-only" for="search-input">搜索关键词</label>
-    <input type="text" id="search-input" placeholder="搜索文章标题、正文片段或技术术语…" autocomplete="off" spellcheck="false" />
+    <input type="text" id="search-input" role="combobox" aria-autocomplete="list" aria-controls="search-results-list" aria-expanded="false" placeholder="搜索文章标题、正文片段或技术术语…" autocomplete="off" spellcheck="false" />
     <button type="button" id="search-close" class="search-esc-btn" aria-label="关闭搜索">ESC</button>
   </div>
   <p id="search-state" role="status">输入关键词，开始查找文章。</p>
@@ -30,29 +30,45 @@
   let activeIndex = -1;
   let previousFocus: HTMLElement | null;
 
+  function clearActiveResult() {
+    activeIndex = -1;
+    input.removeAttribute?.('aria-activedescendant');
+    input.setAttribute?.('aria-expanded', 'false');
+  }
+
   function syncActiveResult(nextIndex: number) {
     const links = list.children as unknown as HTMLAnchorElement[];
     if (!links || !links.length) {
-      activeIndex = -1;
+      clearActiveResult();
       return;
     }
     activeIndex = ((nextIndex % links.length) + links.length) % links.length;
+    input.setAttribute?.('aria-expanded', 'true');
     for (let i = 0; i < links.length; i++) {
-      links[i].className = i === activeIndex ? 'search-result is-active' : 'search-result';
-      if (i === activeIndex) links[i].scrollIntoView?.({ block: 'nearest' });
+      const active = i === activeIndex;
+      links[i].className = active ? 'search-result is-active' : 'search-result';
+      links[i].setAttribute?.('aria-selected', String(active));
+      if (active) {
+        if (links[i].id) input.setAttribute?.('aria-activedescendant', links[i].id);
+        links[i].scrollIntoView?.({ block: 'nearest' });
+      }
     }
   }
 
   function renderResults(items: SearchItem[]) {
     list.replaceChildren();
-    activeIndex = -1;
+    clearActiveResult();
+    let optionIndex = 0;
     for (const item of items) {
       let url: URL;
       try { url = new URL(item.url, location.origin); } catch { continue; }
       if (url.origin !== location.origin || !url.pathname.startsWith('/posts/') || !['http:', 'https:'].includes(url.protocol)) continue;
       const link = document.createElement('a');
+      link.id = `site-search-opt-${optionIndex++}`;
       link.href = url.href;
       link.className = 'search-result';
+      link.setAttribute?.('role', 'option');
+      link.setAttribute?.('aria-selected', 'false');
       const title = document.createElement('strong');
       title.textContent = item.title || '文章';
       const excerpt = document.createElement('p');
@@ -71,7 +87,7 @@
     const query = input.value.trim();
     pending?.abort();
     list.replaceChildren();
-    activeIndex = -1;
+    clearActiveResult();
     if (!query) { status.textContent = '输入关键词，开始查找文章。'; return; }
     status.textContent = '正在检索…';
     const controller = new AbortController();
@@ -107,8 +123,8 @@
     clearTimeout(timer);
     pending?.abort();
     input.value = '';
-    activeIndex = -1;
     list.replaceChildren();
+    clearActiveResult();
     status.textContent = '输入关键词，开始查找文章。';
     previousFocus?.focus();
   });
@@ -155,7 +171,7 @@
 
 <style>
   dialog#site-search {
-    width: min(37rem, calc(100vw - 1.5rem));
+    width: min(37.5rem, calc(100vw - 1.5rem));
     max-height: min(37rem, calc(100svh - 3rem));
     display: none;
     flex-direction: column;
@@ -164,8 +180,8 @@
     margin: min(12vh, 6rem) auto auto;
     background: var(--bg-surface-elevated);
     color: var(--text-main);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in srgb, var(--accent-pop) 22%, var(--border-subtle));
+    border-radius: var(--radius-xl);
     box-shadow: var(--shadow-modal);
     overscroll-behavior: contain;
   }
@@ -230,16 +246,17 @@
   }
   #search-results-list :global(.search-result) {
     display: block;
-    padding: 0.7rem 0.85rem;
-    border-radius: var(--radius-sm);
+    padding: 0.72rem 0.9rem;
+    border-radius: var(--radius-md);
     text-decoration: none;
-    border-left: 2px solid transparent;
-    transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+    transition: background-color var(--motion-fast) var(--ease-standard);
   }
-  #search-results-list :global(.search-result:hover),
-  #search-results-list :global(.search-result.is-active) {
+  #search-results-list :global(.search-result:hover) {
     background: var(--bg-hover);
-    border-left-color: var(--accent);
+  }
+  #search-results-list :global(.search-result.is-active) {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 var(--accent);
   }
   #search-results-list :global(.search-result strong) {
     display: block;

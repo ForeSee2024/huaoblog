@@ -1,7 +1,8 @@
 /* HuaOvO Journal / Studio. Surface, ink and swatch definitions live on html. */
 :root {
   --font-sans: "Plus Jakarta Sans", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-  --font-editorial: "Newsreader", "Songti SC", "Source Han Serif SC", "Noto Serif SC", "STSong", serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+  --font-editorial: var(--font-display);
   --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --fs-display: clamp(2rem, 4.2vw, 3.75rem);
@@ -16,10 +17,11 @@
   --leading-body: 1.9;
   --leading-ui: 1.55;
 
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
   --radius-full: 999px;
 
   --space-1: 4px;
@@ -43,6 +45,8 @@
   --ease-standard: cubic-bezier(.2, .65, .3, 1);
   --ease-enter: cubic-bezier(.16, 1, .3, 1);
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --motion-spring: 320ms;
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-surface: 240ms;
@@ -51,65 +55,122 @@
 
 :root, html[data-theme="dark"] {
   color-scheme: dark;
-  --bg-base: #101213;
-  --bg-surface: #16191B;
-  --bg-surface-elevated: #202427;
-  --bg-inset: #0D0F10;
-  --text-hero: #F2F3EF;
-  --text-main: #DFE3E0;
-  --text-muted: #A3ACA8;
-  --text-dim: #99A09D;
-  --border-subtle: #303538;
-  --border-strong: #474D50;
-  --border-control: #747E7B;
-  --code-bg: #0D1012;
-  --code-header: #171B1D;
-  --swatch-cyberblue: #84B7FF;
-  --swatch-neoncyan: #65D5C5;
-  --swatch-violet: #BCA2F4;
-  --swatch-lumine: #EDC371;
-  --status-ok: #7BD7AC;
-  --status-warn: #F0C780;
-  --status-danger: #FF9DA8;
-  --accent-contrast: #101213;
+  --bg-base: #0B0E17;
+  --bg-surface: #121726;
+  --bg-surface-elevated: #1A2236;
+  --bg-inset: #0E1321;
+  --text-hero: #F5F7FF;
+  --text-main: #E0E7F7;
+  --text-muted: #B0BCD7;
+  --text-dim: #97A6C6;
+  --border-subtle: #252F46;
+  --border-strong: #394866;
+  --border-control: #7483A5;
+  --swatch-cyberblue: #68ABFF;
+  --swatch-neoncyan: #34DDB0;
+  --swatch-violet: #B49AFF;
+  --swatch-lumine: #FFC54A;
+  --pair-cyberblue: #3ADCE8;
+  --pair-neoncyan: #55C9FF;
+  --pair-violet: #FF86CA;
+  --pair-lumine: #FF9074;
+  --cat-engineering: #68ABFF;
+  --cat-research: #B49AFF;
+  --cat-security: #FF829A;
+  --cat-foundation: #34DDB0;
+  --cat-life: #FFA45B;
+  --status-ok: #40DDA7;
+  --status-warn: #FFC54A;
+  --status-danger: #FF829A;
+  --accent-contrast: #0B0E17;
   --tint-strength: 13%;
+  --shadow-soft: 0 2px 6px rgb(2 5 16 / .22), 0 8px 24px rgb(2 5 16 / .12);
+  --shadow-lift: 0 4px 12px rgb(2 5 16 / .25), 0 16px 40px rgb(2 5 16 / .28);
   --shadow-popover: 0 4px 8px rgb(0 0 0 / .22), 0 14px 40px rgb(0 0 0 / .3);
   --shadow-modal: 0 24px 88px rgb(0 0 0 / .55);
 }
 html[data-theme="light"] {
   color-scheme: light;
-  --bg-base: #F8F8F5;
-  --bg-surface: #FCFCFA;
+  --bg-base: #FAFBFF;
+  --bg-surface: #FDFEFF;
   --bg-surface-elevated: #FFFFFF;
-  --bg-inset: #EEEFEA;
-  --text-hero: #161918;
-  --text-main: #262B2A;
-  --text-muted: #56605C;
-  --text-dim: #5E6662;
-  --border-subtle: #DADDD8;
-  --border-strong: #BDC3BD;
-  --border-control: #79817C;
-  --code-bg: #191D20;
-  --code-header: #22272A;
-  --swatch-cyberblue: #1D519D;
-  --swatch-neoncyan: #006F68;
-  --swatch-violet: #6744A5;
-  --swatch-lumine: #885909;
-  --status-ok: #146247;
-  --status-warn: #825314;
-  --status-danger: #AB3143;
+  --bg-inset: #F1F5FB;
+  --text-hero: #10172C;
+  --text-main: #202B42;
+  --text-muted: #475574;
+  --text-dim: #56637E;
+  --border-subtle: #E1E7F2;
+  --border-strong: #C9D4E7;
+  --border-control: #76839F;
+  --swatch-cyberblue: #2055E6;
+  --swatch-neoncyan: #00715D;
+  --swatch-violet: #7136DB;
+  --swatch-lumine: #B83D08;
+  --pair-cyberblue: #006E86;
+  --pair-neoncyan: #006C99;
+  --pair-violet: #B62280;
+  --pair-lumine: #B82D4B;
+  --cat-engineering: #2055E6;
+  --cat-research: #7136DB;
+  --cat-security: #BD2B50;
+  --cat-foundation: #00734F;
+  --cat-life: #AF4400;
+  --status-ok: #00734F;
+  --status-warn: #985500;
+  --status-danger: #BD2B50;
   --accent-contrast: #FFFFFF;
   --tint-strength: 8%;
-  --shadow-popover: 0 2px 4px rgb(22 25 24 / .04), 0 10px 32px rgb(22 25 24 / .1);
-  --shadow-modal: 0 24px 80px rgb(22 25 24 / .18);
+  --shadow-soft: 0 2px 5px rgb(32 62 130 / .04), 0 6px 20px rgb(32 62 130 / .045);
+  --shadow-lift: 0 4px 10px rgb(32 62 130 / .06), 0 14px 36px rgb(32 62 130 / .09);
+  --shadow-popover: 0 3px 6px rgb(19 38 79 / .06), 0 14px 36px rgb(19 38 79 / .12);
+  --shadow-modal: 0 24px 80px rgb(11 22 56 / .2);
 }
 
-:root, html[data-accent="cyberblue"] { --accent: var(--swatch-cyberblue); }
-html[data-accent="neoncyan"] { --accent: var(--swatch-neoncyan); }
-html[data-accent="violet"] { --accent: var(--swatch-violet); }
-html[data-accent="lumine"] { --accent: var(--swatch-lumine); }
+/* Accent pairs carry text. The pop pair is reserved for decorative artwork. */
+:root, html[data-accent="cyberblue"] {
+  --accent: var(--swatch-cyberblue);
+  --accent-2: var(--pair-cyberblue);
+  --accent-pop: #387BFF;
+  --accent-pop-2: #22D3EE;
+}
+html[data-accent="neoncyan"] {
+  --accent: var(--swatch-neoncyan);
+  --accent-2: var(--pair-neoncyan);
+  --accent-pop: #10D5A0;
+  --accent-pop-2: #38BDF8;
+}
+html[data-accent="violet"] {
+  --accent: var(--swatch-violet);
+  --accent-2: var(--pair-violet);
+  --accent-pop: #985CFF;
+  --accent-pop-2: #FF68B6;
+}
+html[data-accent="lumine"] {
+  --accent: var(--swatch-lumine);
+  --accent-2: var(--pair-lumine);
+  --accent-pop: #FF9B27;
+  --accent-pop-2: #FF655B;
+}
+
+[data-category] { --category-color: var(--accent); }
+[data-category="软件工程与系统"],
+:where(#article-form:has(select[name="category"] option[value="软件工程与系统"]:checked)) { --category-color: var(--cat-engineering); }
+[data-category="AI 与前沿科研"],
+:where(#article-form:has(select[name="category"] option[value="AI 与前沿科研"]:checked)) { --category-color: var(--cat-research); }
+[data-category="极客安全与攻防"],
+:where(#article-form:has(select[name="category"] option[value="极客安全与攻防"]:checked)) { --category-color: var(--cat-security); }
+[data-category="计算机体系沉淀"],
+:where(#article-form:has(select[name="category"] option[value="计算机体系沉淀"]:checked)) { --category-color: var(--cat-foundation); }
+[data-category="生活随笔与杂项"],
+:where(#article-form:has(select[name="category"] option[value="生活随笔与杂项"]:checked)) { --category-color: var(--cat-life); }
 
 :root {
+  --accent-gradient: linear-gradient(115deg, var(--accent), var(--accent-2));
+  --accent-gradient-vivid: linear-gradient(115deg, var(--accent-pop), var(--accent-pop-2));
+  --accent-halo: color-mix(in srgb, var(--accent-pop) 14%, transparent);
+  --accent-2-halo: color-mix(in srgb, var(--accent-pop-2) 11%, transparent);
+  --shadow-accent: 0 6px 18px var(--accent-halo), 0 2px 6px var(--accent-2-halo);
+  --accent-2-soft: color-mix(in srgb, var(--accent-2) var(--tint-strength), transparent);
   --accent-soft: color-mix(in srgb, var(--accent) var(--tint-strength), transparent);
   --accent-hover: color-mix(in srgb, var(--accent) 84%, var(--text-hero));
   --status-ok-soft: color-mix(in srgb, var(--status-ok) var(--tint-strength), transparent);
@@ -120,13 +181,16 @@ html[data-accent="lumine"] { --accent: var(--swatch-lumine); }
   --focus-ring: 2px solid var(--accent);
   --scrim: rgb(8 10 11 / .78);
 
-  /* Both themes print code on graphite. */
-  --code-text: #E5EAE7;
-  --code-muted: #ADB8BD;
-  --code-keyword: #CDB7F6;
-  --code-string: #A4DBC7;
-  --code-number: #9FCAFF;
-  --code-title: #F0CD8B;
+  /* Keep code on the same deep indigo surface in both themes. */
+  --code-bg: #10162B;
+  --code-header: #19223B;
+  --code-text: #E6EEFF;
+  --code-muted: #A8B8D6;
+  --code-keyword: #CAA4FF;
+  --code-string: #75EBC0;
+  --code-number: #84C8FF;
+  --code-title: #FFCC80;
+  --code-accent: color-mix(in srgb, var(--accent-pop-2) 62%, white);
 
   /* Migration aliases. Zero-length shadows are safe inside a shadow list. */
   --font-serif: var(--font-editorial);
@@ -152,6 +216,7 @@ html[data-accent="lumine"] { --accent: var(--swatch-lumine); }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --motion-spring: 0ms;
     --motion-fast: 0ms;
     --motion-base: 0ms;
     --motion-surface: 0ms;

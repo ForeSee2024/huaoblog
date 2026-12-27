@@ -54,7 +54,10 @@ const years = Object.keys(postsByYear).sort((a, b) => Number(b) - Number(a));
                     <span class="archive-item-title">{post.data.title}</span>
                     <span class="archive-item-meta">
                       <OriginBadge origin={post.data.origin} linked={false} compact={true} />
-                      <span>{post.data.category}</span>
+                      <span class="archive-cat-tag" data-category={post.data.category}>
+                        <span class="category-dot" aria-hidden="true"></span>
+                        <span>{post.data.category}</span>
+                      </span>
                     </span>
                   </a>
                 );

@@ -1,5 +1,5 @@
 ---
-// index.astro: HuaOvO Journal 首页（不对称出版刊头 + 局部拓扑图景 + 真实文章直现 + 底部出版索引）
+// index.astro: HuaOvO 首页 — Playful Precision（鲜活现代刊头 + 手绘感双色重点线 + 双色 3D 交互拓扑 + 多彩分类文章流）
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import PostCard from '../components/post/PostCard.astro';
@@ -15,18 +15,62 @@ const streamPosts = leadPost ? homePosts.slice(1) : homePosts;
 const showTopo = settings.appearance.backgroundEffect === true;
 const showAnnouncement = settings.home.announcementEnabled && Boolean(settings.home.announcement?.trim());
 const hasAside = showTopo || showAnnouncement;
+
+const titleLines = String(settings.home.title || '').split('\n').filter(Boolean);
 ---
 <BaseLayout>
-  <main>
+  <main class="journal-home">
+    <div class="home-ambient-wash" aria-hidden="true"></div>
+
     <header class:list={['journal-masthead', { 'is-solo': !hasAside }]}>
-      <div>
-        {settings.home.eyebrow && <p class="journal-kicker">{settings.home.eyebrow}</p>}
-        <h1 class="journal-title">{settings.home.title}</h1>
+      <div class="journal-masthead-copy">
+        {settings.home.eyebrow && (
+          <p class="journal-kicker">
+            <span class="kicker-spark" aria-hidden="true">✦</span>
+            <span>{settings.home.eyebrow}</span>
+          </p>
+        )}
+
+        <h1 class="journal-title">
+          {titleLines.length > 1 ? (
+            <>
+              <span>{titleLines.slice(0, -1).join('\n')}</span>
+              <br />
+              <span class="journal-title-accent">
+                <span>{titleLines.at(-1)}</span>
+                <svg class="hero-hand-underline" viewBox="0 0 260 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="hero-stroke-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="var(--accent-pop)" />
+                      <stop offset="100%" stop-color="var(--accent-pop-2)" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="url(#hero-stroke-grad)" stroke-width="4.2" stroke-linecap="round" />
+                </svg>
+              </span>
+            </>
+          ) : (
+            <span class="journal-title-accent">
+              <span>{settings.home.title}</span>
+              <svg class="hero-hand-underline" viewBox="0 0 260 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hero-stroke-grad-single" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="var(--accent-pop)" />
+                    <stop offset="100%" stop-color="var(--accent-pop-2)" />
+                  </linearGradient>
+                </defs>
+                <path d="M3 10.5 C 68 3.2, 168 2.8, 257 8.8" stroke="url(#hero-stroke-grad-single)" stroke-width="4.2" stroke-linecap="round" />
+              </svg>
+            </span>
+          )}
+        </h1>
+
         {settings.home.intro && <p class="journal-intro">{settings.home.intro}</p>}
+
         <div class="journal-actions">
           <a href="/posts" class="journal-btn-primary">
             <span>{settings.home.primaryLabel}</span>
-            <span aria-hidden="true">→</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
           </a>
           <a href="/about" class="journal-link-secondary">
             <span>{settings.home.secondaryLabel}</span>
@@ -40,7 +84,12 @@ const hasAside = showTopo || showAnnouncement;
           {showTopo && <ThreeWaveBg enabled={true} />}
           {showAnnouncement && (
             <div class="journal-focus-note">
-              <strong>{settings.home.announcementTitle || '近期聚焦'}</strong>
+              <div class="focus-note-head">
+                <svg class="focus-note-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 1.6 9.8 6.2 14.4 8 9.8 9.8 8 14.4 6.2 9.8 1.6 8 6.2 6.2 8 1.6Z" />
+                </svg>
+                <strong>{settings.home.announcementTitle || '近期在折腾'}</strong>
+              </div>
               <p>{settings.home.announcement}</p>
             </div>
           )}

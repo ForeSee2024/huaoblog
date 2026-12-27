@@ -1,5 +1,5 @@
 ---
-// PostCard.astro: 出版目录文章条目（不展示阅读计数；日期左基线、标题主视觉重量、无胶囊噪音）
+// PostCard.astro: 鲜活出版目录条目（分类专属色标 + 精选柔光底板 + 灵动箭头微移）
 import type { BlogPost } from '../../utils/posts';
 import { safeImageSrc } from '../../config/site';
 import OriginBadge from './OriginBadge.astro';
@@ -16,12 +16,15 @@ const isoDate = pubDate.toISOString().split('T')[0];
 const dotDate = isoDate.replaceAll('-', '.');
 ---
 {featuredHero ? (
-  <article class:list={['entry-lead', { 'no-cover': !cover }]}>
-    <div>
+  <article class:list={['entry-lead', { 'no-cover': !cover }]} data-category={category}>
+    <div class="entry-lead-copy">
       <div class="entry-lead-kicker">
         {featured && <span class="entry-lead-pin">精选置顶</span>}
+        <a href={`/posts?cat=${encodeURIComponent(category)}`} class="entry-cat-pill" data-category={category}>
+          <span class="category-dot" aria-hidden="true"></span>
+          <span>{category}</span>
+        </a>
         <time datetime={isoDate} class="entry-date">{dotDate}</time>
-        <a href={`/posts?cat=${encodeURIComponent(category)}`} class="entry-cat-link">{category}</a>
         <OriginBadge origin={origin} />
         {series && <a href={`/posts?series=${encodeURIComponent(series)}`} class="entry-series-link">{series}</a>}
       </div>
@@ -48,7 +51,7 @@ const dotDate = isoDate.replaceAll('-', '.');
     )}
   </article>
 ) : (
-  <article class="entry-row">
+  <article class="entry-row" data-category={category}>
     <div class="entry-date-col">
       <time datetime={isoDate} class="entry-date">{dotDate}</time>
       {featured && <span class="entry-pin-label">精选</span>}
@@ -56,7 +59,10 @@ const dotDate = isoDate.replaceAll('-', '.');
 
     <div class="entry-main">
       <div class="entry-meta-line">
-        <a href={`/posts?cat=${encodeURIComponent(category)}`} class="entry-cat-link">{category}</a>
+        <a href={`/posts?cat=${encodeURIComponent(category)}`} class="entry-cat-link" data-category={category}>
+          <span class="category-dot" aria-hidden="true"></span>
+          <span>{category}</span>
+        </a>
         <OriginBadge origin={origin} />
         {series && <a href={`/posts?series=${encodeURIComponent(series)}`} class="entry-series-link">{series}</a>}
         {extraMeta?.difficulty && <span>{extraMeta.difficulty}</span>}

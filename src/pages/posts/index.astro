@@ -51,6 +51,7 @@ for (const post of posts) {
                   aria-pressed={index === 0 ? 'true' : 'false'}
                   class="post-filter"
                 >
+                  {index > 0 && <span class="category-dot" aria-hidden="true"></span>}
                   <span>{name}</span>
                   <small class="post-filter-count">{count}</small>
                 </button>

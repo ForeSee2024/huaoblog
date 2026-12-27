@@ -1,32 +1,39 @@
-/* HuaOvO Studio — 站点配置、个人资料挑选器、连接状态、回收站与备份 */
+/* HuaOvO Studio — 站点配置、个人资料挑选器、连接状态、回收站与备份（Playful Precision） */
 .settings-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.35rem;
+  gap: 0.35rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 1.75rem;
 }
 .settings-tabs a {
-  padding: 0.65rem 0;
-  border-bottom: 2px solid transparent;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
   color: var(--text-muted);
   font-size: var(--fs-meta);
-  font-weight: 500;
-  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+  font-weight: 550;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 .settings-tabs a:hover {
+  background: var(--bg-hover);
   color: var(--text-hero);
 }
 .settings-tabs a[aria-current="page"] {
-  color: var(--text-hero);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-pop) 26%, transparent);
+  color: var(--accent);
   font-weight: 650;
-  border-bottom-color: var(--accent);
 }
 
 .settings-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1fr) 20.5rem;
+  gap: 2.25rem;
   align-items: start;
 }
 .settings-section {
@@ -58,7 +65,7 @@
 }
 .field label {
   font-size: var(--fs-caption);
-  font-weight: 600;
+  font-weight: 650;
   color: var(--text-muted);
 }
 .field-wide {
@@ -87,9 +94,9 @@
   margin-top: 0.15rem;
 }
 .toggle-row input {
-  width: 2.4rem !important;
-  height: 1.35rem !important;
-  min-height: 1.35rem !important;
+  width: 2.5rem !important;
+  height: 1.4rem !important;
+  min-height: 1.4rem !important;
   padding: 0 !important;
   appearance: none;
   border-radius: var(--radius-full) !important;
@@ -98,24 +105,25 @@
   position: relative;
   flex-shrink: 0;
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 .toggle-row input::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 1rem;
+  height: 1rem;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: transform var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+  transition: transform var(--motion-spring) var(--ease-spring), background-color var(--motion-fast) var(--ease-standard);
 }
 .toggle-row input:checked {
   background: var(--accent) !important;
   border-color: var(--accent) !important;
 }
 .toggle-row input:checked::after {
-  transform: translateX(1.02rem);
+  transform: translateX(1.06rem);
   background: var(--accent-contrast);
 }
 
@@ -129,17 +137,25 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.65rem 0.8rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
   color: var(--text-main);
   font-size: var(--fs-meta);
-  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+  font-weight: 550;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-spring) var(--ease-spring);
+}
+.accent-option:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
 }
 .accent-option span {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
   background: var(--swatch);
   flex-shrink: 0;
@@ -148,7 +164,7 @@
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--text-hero);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .repeater-row {
@@ -185,19 +201,22 @@
 .settings-preview {
   position: sticky;
   top: calc(var(--studio-topbar-height, 64px) + 1.5rem);
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--border-subtle);
+  padding: 1.15rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-soft);
 }
 .settings-preview > p:first-child {
   font-size: var(--fs-caption);
-  font-weight: 600;
+  font-weight: 650;
   color: var(--text-dim);
   margin-bottom: 0.75rem !important;
 }
 .mini-home,
 .mini-about {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   overflow: hidden;
 }
@@ -207,8 +226,9 @@
   gap: 0.5rem;
   padding: 0.65rem 0.85rem;
   border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-display);
   font-size: var(--fs-caption);
-  font-weight: 650;
+  font-weight: 700;
   color: var(--text-hero);
 }
 .mini-home-header img {
@@ -224,12 +244,13 @@
   display: block;
   font-family: var(--font-mono);
   font-size: 0.65rem;
-  color: var(--text-dim);
+  color: var(--accent);
   margin-bottom: 0.35rem;
 }
 .mini-home-body h3 {
-  font-family: var(--font-editorial);
+  font-family: var(--font-display);
   font-size: 1.05rem;
+  font-weight: 700;
   white-space: pre-line;
   margin-bottom: 0.45rem !important;
 }
@@ -241,12 +262,12 @@
 }
 .mini-home-button {
   display: inline-block;
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-xs);
-  background: var(--accent);
+  padding: 0.28rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-gradient);
   color: var(--accent-contrast);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 650;
 }
 .mini-home-announcement {
   padding: 0.55rem 0.85rem;
@@ -313,11 +334,11 @@
   justify-content: space-between;
   gap: 1rem;
   margin-top: 1.5rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--accent-pop) 22%, var(--border-subtle));
   background: var(--bg-surface-elevated);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-lift);
 }
 .save-bar p {
   font-size: var(--fs-caption);
@@ -357,18 +378,19 @@
 }
 .profile-groups {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   overflow: hidden;
+  background: var(--bg-surface-elevated);
 }
 .profile-group + .profile-group {
   border-top: 1px solid var(--border-subtle);
 }
 .profile-group > summary {
-  padding: 0.7rem 0.85rem;
+  padding: 0.75rem 0.95rem;
   cursor: pointer;
   color: var(--text-hero);
   font-size: var(--fs-meta);
-  font-weight: 600;
+  font-weight: 650;
 }
 .profile-group > summary > small {
   float: right;
@@ -382,8 +404,8 @@
 .profile-catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-  gap: 0.5rem;
-  padding: 0.75rem;
+  gap: 0.55rem;
+  padding: 0.8rem;
 }
 .profile-card {
   position: relative;
@@ -395,9 +417,16 @@
   padding: 1rem 0.35rem 0.65rem;
   min-height: 6.5rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
   cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-spring) var(--ease-spring);
+}
+.profile-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
 }
 .profile-card.selected {
   border-color: var(--accent);
@@ -447,12 +476,13 @@
 }
 .profile-selected-list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 .profile-selected-item {
-  padding: 0.7rem 0.85rem;
+  padding: 0.72rem 0.9rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
 }
 .profile-selected-header {
   display: flex;
@@ -482,7 +512,14 @@
 .connection-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2.5rem;
+  gap: 1.5rem;
+}
+.connection-grid .settings-section {
+  padding: 1.5rem !important;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-soft);
 }
 .connection-detail {
   display: flex;
@@ -491,8 +528,8 @@
   margin-bottom: 1.1rem;
 }
 .connection-detail > .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.3rem;
+  height: 1.3rem;
   color: var(--accent);
 }
 .connection-detail p {
@@ -560,7 +597,7 @@
   overflow: auto;
   padding: 0.9rem 1rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg-inset);
   color: var(--text-main);
   font: var(--fs-caption)/1.7 var(--font-mono);
@@ -604,10 +641,6 @@
   }
   .settings-preview {
     position: static;
-    padding-left: 0;
-    padding-top: 1.5rem;
-    border-left: 0;
-    border-top: 1px solid var(--border-subtle);
   }
 }
 

@@ -74,7 +74,13 @@ function renderWritingDesk({
     .sort((a, b) => String(b.data.pubDate || "").localeCompare(String(a.data.pubDate || "")))[0] || null;
 
   let deskHtml = "";
+  let deskState = "ready";
+  let deskCornerIcon = "penLine";
+  let deskCornerLabel = "就绪";
   if (leadLocal) {
+    deskState = "warn";
+    deskCornerIcon = "notebook";
+    deskCornerLabel = "本地暂存";
     const savedTime = formatShortTime(leadLocal.savedAt);
     const extraCount = localDrafts.length > 1 ? ` · 另有 ${localDrafts.length - 1} 篇本地暂存` : "";
     deskHtml = `<div>
@@ -91,7 +97,11 @@ function renderWritingDesk({
       </div>
     </div>`;
   } else if (matchedRecent) {
+    deskState = "draft";
+    deskCornerIcon = "edit";
+    deskCornerLabel = matchedRecent.status === "draft" ? "草稿续写" : "近期修订";
     const editedTime = formatShortTime(recentWork.updatedAt);
+    const cat = matchedRecent.data.category || "未分类";
     deskHtml = `<div>
       <span class="desk-kicker">${icon("penLine")}继续上次写作</span>
       <h1 class="desk-title">${e(matchedRecent.data.title || "未命名草稿")}</h1>
@@ -99,7 +109,7 @@ function renderWritingDesk({
       <div class="desk-meta-row">
         ${status(matchedRecent)}
         ${originBadge(matchedRecent)}
-        <span>${e(matchedRecent.data.category || "未分类")}</span>
+        <span class="cat-inline" data-category="${e(cat)}"><span class="category-dot" aria-hidden="true"></span>${e(cat)}</span>
         ${recentWork.section ? `<span>上次章节：${e(recentWork.section)}</span>` : ""}
         ${editedTime ? `<span>最近打开 ${e(editedTime)}</span>` : ""}
       </div>
@@ -109,6 +119,10 @@ function renderWritingDesk({
       </div>
     </div>`;
   } else if (fallbackDraft) {
+    deskState = "draft";
+    deskCornerIcon = "edit";
+    deskCornerLabel = "待完成草稿";
+    const cat = fallbackDraft.data.category || "未分类";
     deskHtml = `<div>
       <span class="desk-kicker">${icon("edit")}待完成草稿</span>
       <h1 class="desk-title">${e(fallbackDraft.data.title || "未命名草稿")}</h1>
@@ -116,7 +130,7 @@ function renderWritingDesk({
       <div class="desk-meta-row">
         ${status(fallbackDraft)}
         ${originBadge(fallbackDraft)}
-        <span>${e(fallbackDraft.data.category || "未分类")}</span>
+        <span class="cat-inline" data-category="${e(cat)}"><span class="category-dot" aria-hidden="true"></span>${e(cat)}</span>
         <span>日期 ${e(date(fallbackDraft.data.pubDate))}</span>
       </div>
       <div class="desk-actions">
@@ -125,6 +139,9 @@ function renderWritingDesk({
       </div>
     </div>`;
   } else {
+    deskState = "ready";
+    deskCornerIcon = "penLine";
+    deskCornerLabel = "新建创作";
     deskHtml = `<div>
       <span class="desk-kicker">${icon("penLine")}创作台就绪</span>
       <h1 class="desk-title">记录下一次系统实践与实验观察</h1>
@@ -153,7 +170,9 @@ function renderWritingDesk({
     </div>
   </aside>`;
 
-  return `<section class="studio-desk" aria-label="当前创作焦点">${deskHtml}${statusRail}</section>`;
+  const cornerRibbon = `<span class="desk-corner is-${deskState}" aria-hidden="true">${icon(deskCornerIcon)}<span>${deskCornerLabel}</span></span>`;
+
+  return `<section class="studio-desk is-${deskState}" aria-label="当前创作焦点">${cornerRibbon}${deskHtml}${statusRail}</section>`;
 }
 
 export function overview(
@@ -178,12 +197,12 @@ export function overview(
 
   const pulseStrip = `<section class="studio-pulse-strip" id="studio-pulse-strip" aria-label="今日脉搏与馆藏">
     ${direct
-      ? `<a class="pulse-cell" href="#/analytics"><span class="pulse-cell-label">今日浏览</span><strong class="pulse-cell-value" id="pulse-today-views">${todayViews}</strong><span class="pulse-cell-sub" id="pulse-today-sub">${todaySub}</span></a>
-         <a class="pulse-cell" href="#/analytics"><span class="pulse-cell-label">7 天完读率</span><strong class="pulse-cell-value" id="pulse-completion-rate">${rateVal}</strong><span class="pulse-cell-sub" id="pulse-completion-sub">${rateSub}</span></a>`
-      : `<a class="pulse-cell" href="#/media"><span class="pulse-cell-label">媒体资源</span><strong class="pulse-cell-value">${counts.media}</strong><span class="pulse-cell-sub">封面与正文图片</span></a>
-         <a class="pulse-cell" href="#/settings/friends"><span class="pulse-cell-label">友情链接</span><strong class="pulse-cell-value">${counts.friends}</strong><span class="pulse-cell-sub">外部站点名录</span></a>`}
-    <a class="pulse-cell" href="#/posts"><span class="pulse-cell-label">已发表文章</span><strong class="pulse-cell-value">${counts.published}</strong><span class="pulse-cell-sub">其中手写 ${publishedHandwritten} 篇</span></a>
-    <a class="pulse-cell" href="#/posts"><span class="pulse-cell-label">待完成草稿</span><strong class="pulse-cell-value">${counts.drafts}</strong><span class="pulse-cell-sub">${counts.drafts ? "仅后台可见" : "当前无积压"}</span></a>
+      ? `<a class="pulse-cell" data-pulse-tone="views" href="#/analytics"><span class="pulse-cell-label">今日浏览</span><strong class="pulse-cell-value" id="pulse-today-views">${todayViews}</strong><span class="pulse-cell-sub" id="pulse-today-sub">${todaySub}</span></a>
+         <a class="pulse-cell" data-pulse-tone="rate" href="#/analytics"><span class="pulse-cell-label">7 天完读率</span><strong class="pulse-cell-value" id="pulse-completion-rate">${rateVal}</strong><span class="pulse-cell-sub" id="pulse-completion-sub">${rateSub}</span></a>`
+      : `<a class="pulse-cell" data-pulse-tone="views" href="#/media"><span class="pulse-cell-label">媒体资源</span><strong class="pulse-cell-value">${counts.media}</strong><span class="pulse-cell-sub">封面与正文图片</span></a>
+         <a class="pulse-cell" data-pulse-tone="rate" href="#/settings/friends"><span class="pulse-cell-label">友情链接</span><strong class="pulse-cell-value">${counts.friends}</strong><span class="pulse-cell-sub">外部站点名录</span></a>`}
+    <a class="pulse-cell" data-pulse-tone="posts" href="#/posts"><span class="pulse-cell-label">已发表文章</span><strong class="pulse-cell-value">${counts.published}</strong><span class="pulse-cell-sub">其中手写 ${publishedHandwritten} 篇</span></a>
+    <a class="pulse-cell" data-pulse-tone="drafts" href="#/posts"><span class="pulse-cell-label">待完成草稿</span><strong class="pulse-cell-value">${counts.drafts}</strong><span class="pulse-cell-sub">${counts.drafts ? "仅后台可见" : "当前无积压"}</span></a>
   </section>`;
 
   const desk = renderWritingDesk({
@@ -209,7 +228,7 @@ export function overview(
                 <p class="manuscript-desc">${e(post.data.description || "暂无摘要。")}</p>
                 <div class="manuscript-meta">
                   <span class="manuscript-date">${e(date(post.data.pubDate))}</span>
-                  <span>${e(post.data.category || "未设置分类")}</span>
+                  <span class="cat-inline" data-category="${e(post.data.category || "")}"><span class="category-dot" aria-hidden="true"></span>${e(post.data.category || "未设置分类")}</span>
                   ${originBadge(post)}
                   ${post.data.featured ? `<span class="badge published">精选</span>` : ""}
                 </div>
@@ -272,7 +291,7 @@ export function postTable(posts, selected = new Set()) {
             </div>
           </div>
         </div>
-        <div class="table-category">${e(post.data.category || "未设置")}</div>
+        <div class="table-category" data-category="${e(post.data.category || "")}"><span class="category-dot" aria-hidden="true"></span><span>${e(post.data.category || "未设置")}</span></div>
         <div class="table-date">${e(date(post.data.pubDate))}</div>
         <div class="table-state">${post.pendingDeletion ? '<span class="badge pending">待删除</span>' : status(post)}</div>
         <div class="table-actions">
@@ -338,7 +357,7 @@ export function postsView(data, filters, selected = new Set(), { localDrafts = [
 export function taxonomyView(data, categories) {
   const counts = collectTaxonomy(data.posts);
   return `${pageHeading("分类与标签", "分类建立知识体系，标签联系交叉主题。")}${notice("统计来自已发表文章。分类和标签在文章的发布设置中维护。")}
-  <div class="taxonomy-grid"><section><div class="section-bar"><h2>知识体系分类</h2><small>${categories.length} 个分类</small></div>${categories.map((category) => `<div class="taxonomy-row"><div><strong>${e(category)}</strong><small>${counts.categories[category] || 0} 篇</small></div>${button("管理文章", "filter-category", "chevron", "quiet", `data-category="${e(category)}"`)}</div>`).join("")}</section><section><div class="section-bar"><h2>技术与研究标签</h2><small>${Object.keys(counts.tags).length} 个标签</small></div><div class="tag-cloud">${
+  <div class="taxonomy-grid"><section><div class="section-bar"><h2>知识体系分类</h2><small>${categories.length} 个分类</small></div>${categories.map((category) => `<div class="taxonomy-row" data-category="${e(category)}"><div class="cat-inline"><span class="category-dot" aria-hidden="true"></span><strong>${e(category)}</strong><small>${counts.categories[category] || 0} 篇</small></div>${button("管理文章", "filter-category", "chevron", "quiet", `data-category="${e(category)}"`)}</div>`).join("")}</section><section><div class="section-bar"><h2>技术与研究标签</h2><small>${Object.keys(counts.tags).length} 个标签</small></div><div class="tag-cloud">${
     Object.entries(counts.tags)
       .map(
         ([tag, total]) =>

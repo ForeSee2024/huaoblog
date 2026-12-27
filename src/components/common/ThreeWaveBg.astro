@@ -1,5 +1,5 @@
 ---
-// ThreeWaveBg.astro: 首页刊头局部可交互拓扑图景（同构 SVG 首帧零 CLS 兜底 + 按需加载 Three.js + 视口暂停 + 读统一 CSS 令牌）
+// ThreeWaveBg.astro: 首页刊头局部高度驱动双色 3D 交互拓扑图景（静态同构双色 SVG 首帧零 CLS 兜底 + 鼠标弹性扰动 + bfcache 恢复）
 interface Props {
   enabled?: boolean;
 }
@@ -8,22 +8,29 @@ const { enabled = true } = Astro.props;
 {enabled && (
   <figure class="topo-figure" data-topo-figure aria-hidden="true">
     <svg class="topo-fallback" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" fill="none">
-      <g stroke="currentColor" stroke-width="0.9" opacity="0.55">
-        <path d="M-20 185 C 60 155, 130 120, 210 135 C 290 150, 340 105, 420 120" />
-        <path d="M-20 165 C 65 130, 140 92, 215 112 C 290 132, 345 86, 420 102" />
-        <path d="M-20 145 C 72 108, 148 72, 222 92 C 296 112, 350 70, 420 84" />
-        <path d="M-20 205 C 62 178, 135 148, 212 162 C 288 176, 342 132, 420 144" />
-        <path d="M-20 225 C 66 202, 140 176, 216 188 C 292 200, 346 158, 420 168" />
+      <defs>
+        <linearGradient id="topo-vivid-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="var(--accent-pop)" />
+          <stop offset="100%" stop-color="var(--accent-pop-2)" />
+        </linearGradient>
+      </defs>
+      <g stroke="url(#topo-vivid-grad)" stroke-width="1.15" opacity="0.52">
+        <path d="M-20 190 C 60 158, 130 122, 210 138 C 290 154, 340 105, 420 122" />
+        <path d="M-20 168 C 65 130, 140 92, 215 112 C 290 132, 345 84, 420 100" />
+        <path d="M-20 146 C 72 106, 148 70, 222 92 C 296 114, 350 68, 420 82" />
+        <path d="M-20 212 C 64 182, 136 150, 214 164 C 292 178, 344 132, 420 146" />
+        <path d="M-20 232 C 68 206, 142 178, 218 190 C 294 202, 348 160, 420 170" />
       </g>
-      <g stroke="var(--accent)" stroke-width="1.15" opacity="0.82">
-        <path d="M-20 125 C 78 88, 154 56, 228 76 C 302 96, 356 54, 420 68" />
-        <path d="M-20 155 C 68 118, 144 82, 218 102 C 292 122, 348 78, 420 92" opacity="0.52" />
+      <g stroke="url(#topo-vivid-grad)" stroke-width="1.5" opacity="0.88">
+        <path d="M-20 124 C 78 86, 154 54, 228 74 C 302 94, 356 52, 420 66" />
+        <path d="M-20 156 C 70 116, 145 80, 220 100 C 295 120, 348 76, 420 90" opacity="0.65" />
       </g>
-      <g fill="var(--accent)" opacity="0.85">
-        <circle cx="154" cy="68" r="2.2" />
-        <circle cx="228" cy="76" r="2.2" />
-        <circle cx="302" cy="88" r="2" />
-        <circle cx="215" cy="112" r="1.8" />
+      <g>
+        <circle cx="154" cy="66" r="3" fill="var(--accent-pop)" />
+        <circle cx="228" cy="74" r="3.2" fill="var(--accent-pop-2)" />
+        <circle cx="302" cy="86" r="2.6" fill="var(--accent-pop-2)" />
+        <circle cx="215" cy="112" r="2.6" fill="var(--accent-pop)" />
+        <circle cx="122" cy="130" r="2.2" fill="var(--accent-pop)" opacity="0.8" />
       </g>
     </svg>
     <canvas class="topo-canvas" data-topo-canvas></canvas>
@@ -42,10 +49,10 @@ const { enabled = true } = Astro.props;
 
   if (canRunWebGL() && figure && canvas) {
     import('three').then((THREE) => {
-      const COLS = 34;
-      const ROWS = 22;
-      const WIDTH = 380;
-      const DEPTH = 240;
+      const COLS = 36;
+      const ROWS = 24;
+      const WIDTH = 390;
+      const DEPTH = 250;
 
       const scene = new THREE.Scene();
       const aspect = Math.max(1, figure.clientWidth) / Math.max(1, figure.clientHeight);
@@ -58,8 +65,8 @@ const { enabled = true } = Astro.props;
         1,
         1000,
       );
-      camera.position.set(170, 155, 195);
-      camera.lookAt(0, -6, 0);
+      camera.position.set(168, 152, 195);
+      camera.lookAt(0, -4, 0);
 
       let renderer: any;
       try {
@@ -72,23 +79,30 @@ const { enabled = true } = Astro.props;
       const geometry = new THREE.PlaneGeometry(WIDTH, DEPTH, COLS - 1, ROWS - 1);
       geometry.rotateX(-Math.PI / 2);
 
-      const basePos = Float32Array.from(geometry.attributes.position.array as Float32Array);
+      const posAttr = geometry.attributes.position;
+      const basePos = Float32Array.from(posAttr.array as Float32Array);
+      const colors = new Float32Array(posAttr.count * 3);
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
       const readTokenColor = (token: string, fallback: string) => {
         const val = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
         return new THREE.Color(val || fallback);
       };
 
+      const lowColor = readTokenColor('--accent-pop', '#387BFF');
+      const highColor = readTokenColor('--accent-pop-2', '#22D3EE');
+      const workColor = new THREE.Color();
+
       const wireMat = new THREE.MeshBasicMaterial({
-        color: readTokenColor('--border-strong', '#747E7B'),
+        vertexColors: true,
         wireframe: true,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.62,
       });
       const mesh = new THREE.Mesh(geometry, wireMat);
       scene.add(mesh);
 
-      // 突出少量结构节点使用当前主题强调色
+      // 高光地形关键节点：按高度呈现双色亮点
       const nodeIndices: number[] = [];
       for (let r = 2; r < ROWS - 2; r += 4) {
         for (let c = 3; c < COLS - 3; c += 5) {
@@ -97,12 +111,14 @@ const { enabled = true } = Astro.props;
       }
       const nodeGeo = new THREE.BufferGeometry();
       const nodePositions = new Float32Array(nodeIndices.length * 3);
+      const nodeColors = new Float32Array(nodeIndices.length * 3);
       nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3));
+      nodeGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
       const nodeMat = new THREE.PointsMaterial({
-        color: readTokenColor('--accent', '#1D519D'),
-        size: 3.4,
+        vertexColors: true,
+        size: 4.4,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.96,
       });
       const points = new THREE.Points(nodeGeo, nodeMat);
       scene.add(points);
@@ -140,47 +156,61 @@ const { enabled = true } = Astro.props;
         camera.right = (frustum * a) / 2;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
-        figure.classList.add('is-live');
         schedule();
       };
 
       const syncPalette = () => {
         if (disposed) return;
         const isDark = document.documentElement.dataset.theme === 'dark';
-        wireMat.color.copy(readTokenColor('--border-strong', isDark ? '#474D50' : '#BDC3BD'));
-        wireMat.opacity = isDark ? 0.42 : 0.56;
-        nodeMat.color.copy(readTokenColor('--accent', isDark ? '#84B7FF' : '#1D519D'));
+        lowColor.copy(readTokenColor('--accent-pop', '#387BFF'));
+        highColor.copy(readTokenColor('--accent-pop-2', '#22D3EE'));
+        wireMat.opacity = isDark ? 0.56 : 0.64;
+        nodeMat.size = isDark ? 4.6 : 4.2;
       };
 
       const renderFrame = () => {
         rafId = 0;
         if (!visible || document.hidden || !isActiveEnv()) return;
-        time += 0.01;
+        time += 0.0075;
         const pos = geometry.attributes.position;
+        const col = geometry.attributes.color;
         for (let i = 0; i < pos.count; i++) {
           const x = basePos[i * 3];
           const z = basePos[i * 3 + 2];
           const nx = x / WIDTH;
           const nz = z / DEPTH;
           const ridge =
-            Math.sin(nx * 6.2 + time) * 14 +
-            Math.cos(nz * 5.2 - time * 0.8) * 11 +
-            Math.sin((nx + nz) * 4.5 + time * 0.6) * 7;
+            Math.sin(nx * 6.0 + time) * 14 +
+            Math.cos(nz * 5.0 - time * 0.85) * 11 +
+            Math.sin((nx + nz) * 4.4 + time * 0.55) * 7;
           const dist = Math.hypot(x - pointer.x, z - pointer.z);
-          const pull = pointer.active * Math.exp(-(dist * dist) / 5200) * 18;
-          pos.setY(i, ridge + pull);
+          const pull = pointer.active * Math.exp(-(dist * dist) / 4800) * 26;
+          const y = ridge + pull;
+          pos.setY(i, y);
+
+          const t = Math.max(0, Math.min(1, (y + 28) / 60));
+          workColor.copy(lowColor).lerp(highColor, t);
+          col.setXYZ(i, workColor.r, workColor.g, workColor.b);
         }
         pos.needsUpdate = true;
+        col.needsUpdate = true;
 
         const nAttr = nodeGeo.attributes.position;
+        const nCol = nodeGeo.attributes.color;
         for (let k = 0; k < nodeIndices.length; k++) {
           const idx = nodeIndices[k];
-          nAttr.setXYZ(k, pos.getX(idx), pos.getY(idx) + 0.8, pos.getZ(idx));
+          const y = pos.getY(idx);
+          nAttr.setXYZ(k, pos.getX(idx), y + 1.1, pos.getZ(idx));
+          const t = Math.max(0, Math.min(1, (y + 22) / 52));
+          workColor.copy(lowColor).lerp(highColor, t);
+          nCol.setXYZ(k, workColor.r, workColor.g, workColor.b);
         }
         nAttr.needsUpdate = true;
-        pointer.active *= 0.94;
+        nCol.needsUpdate = true;
+        pointer.active *= 0.93;
 
         renderer.render(scene, camera);
+        if (!figure.classList.contains('is-live')) figure.classList.add('is-live');
         rafId = requestAnimationFrame(renderFrame);
       };
 
@@ -195,8 +225,8 @@ const { enabled = true } = Astro.props;
         if (!rect.width || !rect.height) return;
         const u = (event.clientX - rect.left) / rect.width - 0.5;
         const v = (event.clientY - rect.top) / rect.height - 0.5;
-        pointer.x = u * WIDTH * 0.72;
-        pointer.z = v * DEPTH * 0.72;
+        pointer.x = u * WIDTH * 0.78;
+        pointer.z = v * DEPTH * 0.78;
         pointer.active = 1;
       };
 
@@ -224,8 +254,8 @@ const { enabled = true } = Astro.props;
       );
 
       const resizeObserver = new ResizeObserver(() => resize());
-      resize();
       syncPalette();
+      resize();
       observer.observe(figure);
       resizeObserver.observe(figure);
       figure.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -234,8 +264,7 @@ const { enabled = true } = Astro.props;
       document.addEventListener('visibilitychange', onVisibility);
       reducedMotionQuery?.addEventListener?.('change', onMotionChange);
 
-      renderFrame();
-      if (isActiveEnv()) figure.classList.add('is-live');
+      schedule();
 
       const disposeAll = () => {
         if (disposed) return;

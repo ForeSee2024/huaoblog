@@ -11,13 +11,13 @@ const chapters = Astro.props.headings.filter(h => h.depth <= 3);
       <span>本文目录</span>
       <span id="reading-percent" aria-hidden="true">0%</span>
     </div>
-    <div class="toc-rail-progress" aria-hidden="true"><div id="toc-progress-bar"></div></div>
+    <div class="toc-rail-progress" role="progressbar" aria-label="页面阅读进度" aria-valuenow="0"><div id="toc-progress-bar"></div></div>
     <ol id="desktop-toc-list" class="toc-rail-list">
       {chapters.map(h => (
         <li class:list={['toc-item', { 'is-sub': h.depth === 3 }]}>
           <a href={`#${h.slug}`} data-toc-slug={h.slug} class="toc-link">
             <svg class="toc-pointer" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M2 3.5 6 8.5 10 3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <path d="M2 3.5 6 8.5 10 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             {h.text}
           </a>
@@ -34,6 +34,10 @@ const chapters = Astro.props.headings.filter(h => h.depth <= 3);
   const railLine = document.getElementById('toc-progress-bar');
   const percent = document.getElementById('reading-percent');
   const anchors = [...document.querySelectorAll<HTMLAnchorElement>('.toc-link[data-toc-slug]')];
+  const mobileLinks = new Map(Array.from(
+    document.querySelectorAll<HTMLAnchorElement>('[data-mobile-chapter]'),
+    link => [link.dataset.mobileChapter, link] as const,
+  ));
   const headingNodes = Array.from(article?.querySelectorAll<HTMLElement>('h1[id], h2[id], h3[id]') ?? []);
   const nodes = new Map(headingNodes.map(node => [node.id, node] as const));
   const sections = anchors.flatMap(link => {
@@ -78,13 +82,20 @@ const chapters = Astro.props.headings.filter(h => h.depth <= 3);
     }
     const current = sections[end ? sections.length - 1 : Math.max(0, lo - 1)]?.link;
     const amount = Math.floor(progress * 100);
-    if (percent && previousPercent !== amount) percent.textContent = `${amount}%`;
+    if (previousPercent !== amount) {
+      if (percent) percent.textContent = `${amount}%`;
+      railLine?.parentElement?.setAttribute('aria-valuenow', String(amount));
+    }
     previousPercent = amount;
     if (topLine) topLine.style.transform = `scaleX(${progress})`;
     if (railLine) railLine.style.transform = `scaleX(${progress})`;
     if (current && (current !== active || resized)) {
-      active?.removeAttribute('aria-current');
+      if (active) {
+        active.removeAttribute('aria-current');
+        mobileLinks.get(active.dataset.tocSlug)?.removeAttribute('aria-current');
+      }
       current.setAttribute('aria-current', 'location');
+      mobileLinks.get(current.dataset.tocSlug)?.setAttribute('aria-current', 'location');
       active = current;
       revealInRail(current);
     }

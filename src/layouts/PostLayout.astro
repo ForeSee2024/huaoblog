@@ -29,7 +29,7 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
       <a href="/posts" class="post-return"><span aria-hidden="true">←</span> 全部文章</a>
     </div>
     <main class="post-reading-main">
-      <div class="publication">
+      <div class="publication" data-category={post.data.category}>
         <Fragment set:html={header} />
         {chapters.length > 0 && (
           <details class="mobile-toc" id="mobile-toc-details">
@@ -37,7 +37,7 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
             <ol>
               {chapters.map(h => (
                 <li class:list={['toc-item', { 'is-sub': h.depth === 3 }]}>
-                  <a href={`#${h.slug}`} class="mobile-toc-link">{h.text}</a>
+                  <a href={`#${h.slug}`} class="mobile-toc-link" data-mobile-chapter={h.slug}>{h.text}</a>
                 </li>
               ))}
             </ol>
@@ -61,8 +61,8 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
       </footer>
       {(prevPost || nextPost) && (
         <nav class="post-adjacent" aria-label="相邻文章导航">
-          {prevPost && <a href={`/posts/${prevPost.slug}`}><small>← 更新一篇</small><strong>{prevPost.data.title}</strong></a>}
-          {nextPost && <a href={`/posts/${nextPost.slug}`} class="is-next"><small>更早一篇 →</small><strong>{nextPost.data.title}</strong></a>}
+          {prevPost && <a href={`/posts/${prevPost.slug}`}><small><span aria-hidden="true">←</span> 更新一篇</small><strong>{prevPost.data.title}</strong></a>}
+          {nextPost && <a href={`/posts/${nextPost.slug}`} class="is-next"><small>更早一篇 <span aria-hidden="true">→</span></small><strong>{nextPost.data.title}</strong></a>}
         </nav>
       )}
       <a href="/posts" class="post-return mobile-return"><span aria-hidden="true">←</span> 全部文章</a>
@@ -99,11 +99,13 @@ const body = decoratePublicationCode(await Astro.slots.render('default'));
         // Clipboard access can be unavailable outside a secure context.
       }
       const message = copied ? '已复制' : '复制失败';
+      button.dataset.copyState = copied ? 'success' : 'error';
       // Compact feedback must fit beside a heading even in the mobile gutter.
       if (label) button.setAttribute('aria-label', message);
       button.textContent = label ? (copied ? '✓' : '!') : message;
       clearTimeout(timer);
       timer = setTimeout(() => {
+        delete button.dataset.copyState;
         button.textContent = initial;
         if (label) button.setAttribute('aria-label', label);
       }, 1800);
