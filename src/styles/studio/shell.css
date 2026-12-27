@@ -1,0 +1,436 @@
+/* HuaOvO Studio — 极简建筑感外壳（侧栏、顶栏、底栏与响应式抽屉） */
+:root {
+  --studio-topbar-height: 64px;
+  --reading-offset: 6.5rem;
+}
+
+body.console {
+  --admin-sidebar: 228px;
+}
+
+.console-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  width: var(--admin-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  padding: 1.15rem 0.9rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.console-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.1rem 0.35rem 1rem;
+}
+.console-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text-hero) !important;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.console-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.console-brand small {
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.console-nav-cta {
+  padding-bottom: 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.nav-compose-btn {
+  width: 100%;
+  min-height: 2.35rem !important;
+}
+
+.nav-group {
+  margin: 0.35rem 0 1.15rem;
+}
+.nav-group > p {
+  padding: 0 0.6rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.nav-group a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+.nav-group a .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.8;
+}
+.nav-group a:hover {
+  background: var(--bg-hover);
+  color: var(--text-hero);
+}
+.nav-group a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--text-hero);
+  font-weight: 650;
+}
+.nav-group a[aria-current="page"] .icon {
+  color: var(--accent);
+  opacity: 1;
+}
+/* 专属 V 形定位标 */
+.nav-group a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -0.9rem;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.nav-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.nav-group a[aria-current="page"] .nav-count {
+  color: var(--accent);
+}
+
+.console-profile {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.profile-avatar-img,
+.profile-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.console-profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+.console-profile strong {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--text-hero);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.console-profile small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+/* 右侧工作区与吸顶眉栏 */
+.console-body {
+  margin-left: var(--admin-sidebar);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.console-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--studio-topbar-height);
+  padding: 0 clamp(1.25rem, 3vw, 2.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: color-mix(in srgb, var(--bg-base) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.topbar-location {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+.topbar-location strong {
+  color: var(--text-hero);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb-divider {
+  opacity: 0.45;
+}
+
+.topbar-command-btn {
+  flex: 0 1 19rem;
+  min-width: 11.5rem;
+  height: 2.125rem;
+  padding: 0 0.55rem 0 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-caption);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+.topbar-command-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-hero);
+}
+.topbar-command-btn .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--text-dim);
+}
+.topbar-command-placeholder {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-command-btn kbd,
+.command-footer kbd,
+.footer-shortcuts kbd {
+  font: 0.6875rem/1.2 var(--font-mono);
+  padding: 0.14rem 0.36rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.connection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.125rem;
+  padding: 0 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+.connection-chip:hover {
+  background: var(--bg-hover);
+  color: var(--text-hero);
+}
+.status-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.connection-chip.is-online .status-dot {
+  background: var(--status-ok);
+}
+.connection-chip.is-offline {
+  color: var(--status-warn);
+}
+.connection-chip.is-offline .status-dot {
+  background: var(--status-warn);
+}
+
+.topbar-theme-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.125rem;
+  padding: 0 0.35rem 0 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.accent-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+.accent-dot {
+  width: 0.78rem;
+  height: 0.78rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--dot);
+  opacity: 0.58;
+  transition: transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard);
+}
+.accent-dot:hover {
+  opacity: 1;
+  transform: scale(1.12);
+}
+.accent-dot[aria-pressed="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 3.5px var(--dot);
+}
+.topbar-group-sep {
+  width: 1px;
+  height: 0.9rem;
+  background: var(--border-subtle);
+}
+.topbar-theme-btn {
+  width: 1.65rem !important;
+  height: 1.65rem !important;
+}
+
+.console-main {
+  width: 100%;
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.25rem, 3vw, 2.5rem) 3.25rem;
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+
+.console-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  margin: 0 clamp(1.25rem, 3vw, 2.5rem);
+  padding: 1rem 0 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-caption);
+  color: var(--text-dim);
+}
+.footer-shortcuts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mobile-only {
+  display: none !important;
+}
+.nav-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--scrim);
+}
+
+/* 专注模式隐藏外围外壳，归零顶栏偏移 */
+body.editor-zen {
+  --admin-sidebar: 0px;
+  --studio-topbar-height: 0px;
+}
+body.editor-zen .console-nav,
+body.editor-zen .console-topbar,
+body.editor-zen .console-footer {
+  display: none !important;
+}
+body.editor-zen .console-main {
+  max-width: 90rem;
+  padding-top: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .accent-dots,
+  .topbar-group-sep {
+    display: none;
+  }
+  .topbar-theme-group {
+    padding: 0 0.25rem;
+  }
+}
+
+@media (max-width: 760px) {
+  body.console {
+    --admin-sidebar: 0px;
+    --studio-topbar-height: 56px;
+  }
+  .mobile-only {
+    display: inline-flex !important;
+  }
+  .desktop-only,
+  .connection-chip,
+  .topbar-command-placeholder,
+  .topbar-command-btn kbd {
+    display: none !important;
+  }
+  .topbar-command-btn {
+    min-width: 0;
+    flex: 0 0 2.125rem;
+    padding: 0;
+    justify-content: center;
+  }
+  .console-nav {
+    width: min(17rem, 84vw);
+    transform: translateX(-102%);
+    transition: transform var(--motion-surface) var(--ease-enter);
+    box-shadow: var(--shadow-modal);
+  }
+  body.nav-visible .console-nav {
+    transform: translateX(0);
+  }
+  .console-body {
+    margin-left: 0;
+  }
+}

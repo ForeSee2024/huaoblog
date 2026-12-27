@@ -1,21 +1,23 @@
-<dialog id="site-search" aria-labelledby="search-title" class="cyber-card">
-  <header class="search-heading">
-    <h2 id="search-title"><i class="fa-solid fa-compass text-[var(--accent)] mr-1.5" aria-hidden="true"></i>搜索文章</h2>
-    <button type="button" id="search-close" aria-label="关闭搜索">关闭 <kbd>Esc</kbd></button>
-  </header>
-  <div class="search-input-wrap">
-    <i class="fa-solid fa-magnifying-glass search-input-icon" aria-hidden="true"></i>
+<dialog id="site-search" aria-labelledby="search-title">
+  <div class="search-input-bar">
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="7.2" cy="7.2" r="4.8" />
+      <path d="m11 11 3.2 3.2" />
+    </svg>
+    <h2 id="search-title" class="sr-only">搜索文章</h2>
     <label class="sr-only" for="search-input">搜索关键词</label>
-    <input type="search" id="search-input" placeholder="搜索文章标题、正文片段或技术术语…" autocomplete="off" autofocus />
+    <input type="text" id="search-input" placeholder="搜索文章标题、正文片段或技术术语…" autocomplete="off" spellcheck="false" />
+    <button type="button" id="search-close" class="search-esc-btn" aria-label="关闭搜索">ESC</button>
   </div>
   <p id="search-state" role="status">输入关键词，开始查找文章。</p>
   <div id="search-results-list" role="listbox" aria-label="搜索结果"></div>
   <footer class="search-footer" aria-hidden="true">
-    <span><kbd>↑</kbd><kbd>↓</kbd> 选择结果</span>
+    <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
     <span><kbd>↵</kbd> 打开文章</span>
-    <span><kbd>Esc</kbd> 退出</span>
+    <span><kbd>Esc</kbd> 关闭</span>
   </footer>
 </dialog>
+
 <script>
   interface SearchItem { url: string; title: string; excerpt: string; }
   const dialog = document.getElementById('site-search') as HTMLDialogElement;
@@ -70,8 +72,8 @@
     pending?.abort();
     list.replaceChildren();
     activeIndex = -1;
-    if (!query) { list.replaceChildren(); status.textContent = '输入关键词，开始查找文章。'; return; }
-    status.textContent = '正在查找…';
+    if (!query) { status.textContent = '输入关键词，开始查找文章。'; return; }
+    status.textContent = '正在检索…';
     const controller = new AbortController();
     pending = controller;
     try {
@@ -82,7 +84,7 @@
       if (current !== revision || !dialog.open) return;
       const items = result.results.slice(0, 20);
       renderResults(items);
-      status.textContent = items.length ? `找到 ${items.length} 篇文章 · 全文检索` : '暂时没有找到相关内容，试试其他关键词。';
+      status.textContent = items.length ? `找到 ${items.length} 篇文章` : '没有匹配的文章，试试其他关键词。';
     } catch {
       if (current !== revision || !dialog.open) return;
       status.textContent = '暂时无法搜索，请稍后重试。';
@@ -93,8 +95,9 @@
 
   function openSearch() {
     previousFocus = document.activeElement as HTMLElement;
-    dialog.showModal();
-    input.focus();
+    if (!dialog.open) dialog.showModal();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => input.focus());
+    else input.focus();
   }
 
   document.getElementById('btn-open-search')?.addEventListener('click', openSearch);
@@ -109,17 +112,26 @@
     status.textContent = '输入关键词，开始查找文章。';
     previousFocus?.focus();
   });
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog) {
-      const box = dialog.getBoundingClientRect();
-      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && dialog.open) {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      dialog.open ? dialog.close() : openSearch();
     }
   });
-  window.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && dialog.open) { event.preventDefault(); dialog.close(); return; }
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); dialog.open ? dialog.close() : openSearch(); }
-  });
   input.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     const links = list.children as unknown as HTMLAnchorElement[];
     if (!links || !links.length) return;
     if (event.key === 'ArrowDown') {
@@ -140,132 +152,106 @@
     timer = setTimeout(search, 150);
   });
 </script>
+
 <style>
-  dialog {
-    width: min(640px, calc(100vw - 1.5rem));
-    max-height: min(640px, calc(100svh - 3rem));
+  dialog#site-search {
+    width: min(37rem, calc(100vw - 1.5rem));
+    max-height: min(37rem, calc(100svh - 3rem));
     display: none;
     flex-direction: column;
     overflow: hidden;
-    padding: 1.25rem;
-    margin: 10vh auto auto;
-    background: var(--bg-surface);
-    color: var(--text-main);
-    border: 1px solid var(--border-card);
-    border-radius: 1.25rem;
-    box-shadow: var(--shadow-ambient), var(--shadow-glow);
-  }
-  dialog[open] {
-    display: flex;
-  }
-  dialog::backdrop {
-    background: rgb(3 7 18 / 0.68);
-    backdrop-filter: blur(8px);
-  }
-  .search-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.85rem;
-  }
-  .search-heading h2 {
-    font-size: 0.95rem;
-    font-weight: 750;
-    color: var(--text-hero);
-  }
-  .search-heading button {
-    min-height: 32px;
-    padding: 0.25rem 0.6rem;
-    border-radius: 0.5rem;
-    background: var(--bg-glass);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
-  }
-  .search-heading button:hover {
-    border-color: var(--accent);
-    color: var(--text-hero);
-  }
-  .search-heading kbd,
-  .search-footer kbd {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    padding: 0.1rem 0.35rem;
-    border-radius: 0.3rem;
+    padding: 0;
+    margin: min(12vh, 6rem) auto auto;
     background: var(--bg-surface-elevated);
-    border: 1px solid var(--border-subtle);
+    color: var(--text-main);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    overscroll-behavior: contain;
+  }
+  dialog#site-search[open] {
+    display: flex;
+  }
+  dialog#site-search::backdrop {
+    background: var(--scrim);
+    backdrop-filter: blur(4px);
+  }
+  .search-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+  .search-input-bar svg {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  #search-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-hero);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    outline: none;
+  }
+  #search-input::placeholder {
     color: var(--text-dim);
   }
-  .search-input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
+  .search-esc-btn {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    padding: 0.25rem 0.45rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-elevated);
+    color: var(--text-muted);
+    cursor: pointer;
   }
-  .search-input-icon {
-    position: absolute;
-    left: 1rem;
-    font-size: 0.85rem;
-    color: var(--accent);
-    pointer-events: none;
-  }
-  input {
-    width: 100%;
-    padding: 0.85rem 1rem 0.85rem 2.5rem;
-    background: var(--bg-input);
-    border: 1px solid var(--border-card);
-    border-radius: 0.85rem;
+  .search-esc-btn:hover {
+    border-color: var(--border-strong);
     color: var(--text-hero);
-    font-size: 0.95rem;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
-  }
-  input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
   }
   #search-state {
-    margin: 0.8rem 0 0.45rem;
-    font-size: 0.75rem;
+    padding: 0.6rem 1rem;
+    font-size: var(--fs-caption);
     color: var(--text-dim);
+    border-bottom: 1px solid var(--border-subtle);
   }
   #search-results-list {
     overflow-y: auto;
+    padding: 0.45rem;
+    overscroll-behavior: contain;
+    min-height: 6rem;
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding-right: 0.15rem;
   }
-  :global(.search-result) {
+  #search-results-list :global(.search-result) {
     display: block;
-    padding: 0.85rem 0.95rem;
-    border-radius: 0.75rem;
-    border: 1px solid transparent;
-    color: var(--text-main);
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--radius-sm);
     text-decoration: none;
-    transition: background 0.14s ease, border-color 0.14s ease;
+    border-left: 2px solid transparent;
+    transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
   }
-  :global(.search-result:hover),
-  :global(.search-result.is-active) {
-    background: var(--accent-soft);
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  #search-results-list :global(.search-result:hover),
+  #search-results-list :global(.search-result.is-active) {
+    background: var(--bg-hover);
+    border-left-color: var(--accent);
   }
-  :global(.search-result strong) {
+  #search-results-list :global(.search-result strong) {
     display: block;
-    font-size: 0.9rem;
-    font-weight: 700;
+    font-size: var(--fs-ui);
+    font-weight: 600;
     color: var(--text-hero);
   }
-  :global(.search-result.is-active strong) {
-    color: var(--accent);
-  }
-  :global(.search-result p) {
-    margin-top: 0.3rem;
-    font-size: 0.78rem;
-    color: var(--text-muted);
+  #search-results-list :global(.search-result p) {
+    margin-top: 0.25rem;
+    font-size: var(--fs-caption);
     line-height: 1.55;
+    color: var(--text-muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -275,13 +261,24 @@
     display: flex;
     align-items: center;
     gap: 1rem;
-    margin-top: 0.85rem;
-    padding-top: 0.7rem;
+    padding: 0.65rem 1rem;
     border-top: 1px solid var(--border-subtle);
-    font-size: 0.7rem;
+    background: var(--bg-surface);
+    font-size: var(--fs-caption);
     color: var(--text-dim);
   }
-  @media (max-width: 640px) {
-    .search-footer { display: none; }
+  .search-footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .search-footer kbd {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    padding: 0.1rem 0.32rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-elevated);
+    color: var(--text-muted);
   }
 </style>

@@ -7,9 +7,13 @@ export const VIEW_COOLDOWN_MS = 30 * 60 * 1000;
 export const MAX_DAILY_VIEWS_PER_TARGET = 10;
 export const MAX_ENGAGE_DELTA_SECONDS = 300;
 export const MAX_DAILY_DURATION_PER_POST = 1800;
+export const NODE_SWITCH_WINDOW_MS = 45 * 60 * 1000;
+export const VISITOR_COOKIE_NAME = 'huaovo_vid';
+export const IGNORE_COOKIE_NAME = 'huaovo_no_track';
 const VISITOR_RETENTION_DAYS = 2;
 const KNOWN_VISITOR_RETENTION_DAYS = 180;
 const VALID_VISITOR_ID = /^[a-zA-Z0-9_-]{12,64}$/;
+const SINGLE_PER_DAY_DIMENSIONS = new Set(['country', 'visitor_type', 'device', 'os', 'browser']);
 
 export const ALLOWED_PAGES = new Map([
   ['/', '首页'],
@@ -19,7 +23,47 @@ export const ALLOWED_PAGES = new Map([
   ['/friends', '友情链接'],
 ]);
 
-const BOT_UA_PATTERN = /bot|crawler|spider|slurp|mediapartners|facebookexternalhit|bingpreview|twitterbot|telegrambot|slackbot|discordbot|whatsapp|applebot|bytespider|petalbot|semrush|ahrefs|mj12bot|dotbot|headlesschrome|phantomjs|lighthouse|pingdom|uptimerobot|curl\/|wget\/|python-requests|go-http-client|java\/|node-fetch|undici|axios\//i;
+const BOT_UA_PATTERN = /bot|crawler|spider|slurp|mediapartners|facebookexternalhit|bingpreview|twitterbot|telegrambot|slackbot|discordbot|whatsapp|applebot|bytespider|petalbot|semrush|ahrefs|mj12bot|dotbot|headlesschrome|phantomjs|lighthouse|pingdom|uptimerobot|gptbot|claudebot|anthropic-ai|perplexitybot|oai-searchbot|amazonbot|meta-externalagent|ccbot|yandexbot|baiduspider|sogou|360spider|dataforseobot|scrapy|playwright|puppeteer|selenium|curl\/|wget\/|python-requests|go-http-client|java\/|node-fetch|undici|axios\//i;
+
+export function readCookieValue(request, name) {
+  const header = request?.headers?.get?.('cookie') || '';
+  if (!header) return '';
+  const prefix = `${name}=`;
+  const pair = header.split(';').map(part => part.trim()).find(part => part.startsWith(prefix));
+  return pair ? pair.slice(prefix.length).trim() : '';
+}
+
+export function hasAnalyticsIgnoreCookie(request) {
+  return readCookieValue(request, IGNORE_COOKIE_NAME) === '1';
+}
+
+function rootDomainAttr(request) {
+  try {
+    const url = new URL(request.url);
+    return url.protocol === 'https:' && /(?:^|\.)huaoblog\.cn$/i.test(url.hostname) ? '; Domain=huaoblog.cn' : '';
+  } catch {
+    return '';
+  }
+}
+
+export function buildVisitorCookie(visitorId, request) {
+  const vid = normalizeVisitorId(visitorId);
+  if (!vid) return '';
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return `${VISITOR_COOKIE_NAME}=${vid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${365 * 86400}${secure}${rootDomainAttr(request)}`;
+}
+
+export function buildOwnerIgnoreCookie(request, enabled = true) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  const maxAge = enabled ? 365 * 86400 : 0;
+  return `${IGNORE_COOKIE_NAME}=${enabled ? '1' : ''}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}${rootDomainAttr(request)}`;
+}
+
+export function normalizeEnvSig(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim().slice(0, 120);
+  return /^[\w./:|+-]{4,120}$/.test(trimmed) ? trimmed : '';
+}
 
 const REFERRER_RULES = [
   [/^(?:www\.)?google\./i, 'Google 搜索'],
@@ -202,6 +246,7 @@ export function createAnalyticsMethods({ database }) {
   let cachedSalt;
   let lastPruneDay;
   let dimensionsSupported;
+  let envHintsSupported;
 
   async function hasDimensionTables() {
     if (dimensionsSupported !== undefined) return dimensionsSupported;
@@ -214,6 +259,19 @@ export function createAnalyticsMethods({ database }) {
       dimensionsSupported = false;
     }
     return dimensionsSupported;
+  }
+
+  async function hasEnvHintsTable() {
+    if (envHintsSupported !== undefined) return envHintsSupported;
+    try {
+      const rows = await database.all(
+        "SELECT COUNT(*) AS total FROM sqlite_master WHERE type = 'table' AND name = 'analytics_env_hints'",
+      );
+      envHintsSupported = Number(rows[0]?.total || 0) === 1;
+    } catch {
+      envHintsSupported = false;
+    }
+    return envHintsSupported;
   }
 
   async function getSalt() {
@@ -253,6 +311,9 @@ export function createAnalyticsMethods({ database }) {
         { sql: 'DELETE FROM analytics_known_visitors WHERE last_day < ?', params: [knownCutoff] },
       );
     }
+    if (await hasEnvHintsTable()) {
+      statements.push({ sql: 'DELETE FROM analytics_env_hints WHERE day < ?', params: [shiftDay(today, -1)] });
+    }
     await database.batch(statements);
     lastPruneDay = today;
   }
@@ -265,18 +326,66 @@ export function createAnalyticsMethods({ database }) {
     return rows.length > 0;
   }
 
-  async function resolveVisitorIdentity(request, day, { visitorId } = {}) {
+  async function resolveVisitorIdentity(request, day, { visitorId, isNewVisitor = false, envSig = '', country = '', now: ts = Date.now() } = {}) {
     const salt = await getSalt();
-    const vid = normalizeVisitorId(visitorId);
-    const identityToken = vid ? `vid:${vid}` : `${extractClientIp(request)}|${String(request.headers.get('user-agent') || '').slice(0, 512)}`;
+    const ua = String(request.headers.get('user-agent') || '').slice(0, 512);
+    const cookieVid = normalizeVisitorId(readCookieValue(request, VISITOR_COOKIE_NAME));
+    const bodyVid = normalizeVisitorId(visitorId);
+    const cleanEnvSig = normalizeEnvSig(envSig);
+    const envHintsAvailable = cleanEnvSig ? await hasEnvHintsTable() : false;
+    const envHash = envHintsAvailable ? (await sha256(`${salt}|env|${day}|${ua}|${cleanEnvSig}`)).slice(0, 32) : '';
+
+    // 当浏览器无第一方 Cookie，且处于新会话/隐私窗口（isNewVisitor）或无 visitorId 时，
+    // 若最近 45 分钟内存在完全一致的环境特征，复用已有访客哈希，避免换代理节点被误判成新访客。
+    if (!cookieVid && (isNewVisitor || !bodyVid) && envHash) {
+      const hintRows = await database.all(
+        'SELECT visitor_hash, client_hash, country, last_seen_at FROM analytics_env_hints WHERE day = ? AND env_hash = ?',
+        [day, envHash],
+      );
+      if (hintRows.length && ts - Number(hintRows[0].last_seen_at) <= NODE_SWITCH_WINDOW_MS) {
+        const merged = hintRows[0];
+        await database.batch([
+          { sql: 'UPDATE analytics_env_hints SET last_seen_at = ? WHERE day = ? AND env_hash = ?', params: [ts, day, envHash] },
+        ]).catch(() => {});
+        const stableVid = bodyVid || '';
+        return {
+          visitorHash: merged.visitor_hash,
+          clientHash: merged.client_hash,
+          identityMode: 'env_merged',
+          cookieToSet: stableVid ? buildVisitorCookie(stableVid, request) : '',
+        };
+      }
+    }
+
+    const effectiveVid = cookieVid || bodyVid;
+    const identityToken = effectiveVid ? `vid:${effectiveVid}` : `${extractClientIp(request)}|${ua}`;
     const [dailyDigest, clientDigest] = await Promise.all([
       sha256(`${salt}|${day}|${identityToken}`),
       sha256(`${salt}|client:${identityToken}`),
     ]);
+    const visitorHash = dailyDigest.slice(0, 32);
+    const clientHash = clientDigest.slice(0, 32);
+
+    if (envHash) {
+      await database.batch([
+        {
+          sql: `INSERT INTO analytics_env_hints (day, env_hash, visitor_hash, client_hash, country, last_seen_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(day, env_hash) DO UPDATE SET
+                  visitor_hash = excluded.visitor_hash,
+                  client_hash = excluded.client_hash,
+                  last_seen_at = excluded.last_seen_at`,
+          params: [day, envHash, visitorHash, clientHash, String(country || '').slice(0, 40), ts],
+        },
+      ]).catch(() => {});
+    }
+
+    const cookieToSet = !cookieVid && effectiveVid ? buildVisitorCookie(effectiveVid, request) : '';
     return {
-      visitorHash: dailyDigest.slice(0, 32),
-      clientHash: clientDigest.slice(0, 32),
-      identityMode: vid ? 'visitor_id' : 'ip_ua',
+      visitorHash,
+      clientHash,
+      identityMode: cookieVid ? 'cookie_vid' : bodyVid ? 'visitor_id' : 'ip_ua',
+      cookieToSet,
     };
   }
 
@@ -343,21 +452,31 @@ export function createAnalyticsMethods({ database }) {
       ];
 
       if (await hasDimensionTables()) {
-        const entries = [];
+        const rawEntries = [];
         if (dimensions && typeof dimensions === 'object') {
           for (const [dimension, rawLabel] of Object.entries(dimensions)) {
             if (!['referrer', 'device', 'os', 'browser', 'country', 'hour'].includes(dimension)) continue;
             const label = String(rawLabel || '').trim().slice(0, 80);
-            if (label) entries.push([dimension, label]);
+            if (label) rawEntries.push([dimension, label]);
           }
         }
+        const [lockedDimRows, knownRow, siteTodayRow] = await Promise.all([
+          database.all(
+            "SELECT dimension, label FROM analytics_dimension_visitors WHERE day = ? AND visitor_hash = ? AND dimension IN ('country', 'visitor_type', 'device', 'os', 'browser')",
+            [day, visitorHash],
+          ),
+          clientHash
+            ? database.all('SELECT first_day, last_day FROM analytics_known_visitors WHERE client_hash = ?', [clientHash])
+            : Promise.resolve([]),
+          clientHash
+            ? database.all("SELECT 1 AS seen FROM analytics_visitors WHERE day = ? AND target_type = 'site' AND target_key = '*' AND visitor_hash = ?", [day, visitorHash])
+            : Promise.resolve([]),
+        ]);
+        const lockedDimensions = new Map(lockedDimRows.map(row => [row.dimension, row.label]));
+
         if (clientHash) {
-          const [knownRow, siteTodayRow] = await Promise.all([
-            database.all('SELECT first_day, last_day FROM analytics_known_visitors WHERE client_hash = ?', [clientHash]),
-            database.all("SELECT 1 AS seen FROM analytics_visitors WHERE day = ? AND target_type = 'site' AND target_key = '*' AND visitor_hash = ?", [day, visitorHash]),
-          ]);
           const seenBefore = knownRow.length > 0 && knownRow[0].first_day < day;
-          entries.push(['visitor_type', seenBefore ? 'returning' : 'new']);
+          rawEntries.push(['visitor_type', lockedDimensions.get('visitor_type') || (seenBefore ? 'returning' : 'new')]);
           if (!knownRow.length) {
             statements.push({
               sql: 'INSERT OR IGNORE INTO analytics_known_visitors (client_hash, first_day, last_day) VALUES (?, ?, ?)',
@@ -370,7 +489,12 @@ export function createAnalyticsMethods({ database }) {
             });
           }
         }
-        for (const [dimension, label] of entries) {
+
+        // 单日画像维度（国家/地区、新老访客、设备、系统、浏览器）锁定到当日首次归属，防止切换节点刷出多国新访客
+        for (const [dimension, incomingLabel] of rawEntries) {
+          const label = SINGLE_PER_DAY_DIMENSIONS.has(dimension) && lockedDimensions.has(dimension)
+            ? lockedDimensions.get(dimension)
+            : incomingLabel;
           const dimParams = [day, dimension, label, visitorHash];
           statements.push(
             {

@@ -164,7 +164,8 @@ try {
     primary = await start(origin, true);
     await page(origin, '/', 503);
     const admin = await page(origin, '/admin/');
-    assert.match(admin, /CONTENT STUDIO/);
+    assert.match(admin, /内容工作室/);
+    assert.match(admin, /command-dialog/);
     assert.equal((await api(origin, 'session')).connection.writable, true);
     anonymous = await start(publicOrigin, false);
     assert.equal((await api(publicOrigin, 'session')).connection.authenticated, false);

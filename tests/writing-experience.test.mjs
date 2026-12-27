@@ -6,6 +6,9 @@ import { editorView, renderOutlineItems } from '../src/admin/editor-view.js';
 import { validateSettings } from '../src/admin/settings-model.js';
 import { collectAllKnownTags, filterPosts } from '../src/admin/view-model.js';
 import { buildLoginPromptCopy, buildRecoveryKey, scanLocalDrafts } from '../src/admin/session-recovery.js';
+import { buildCommandItems, filterCommandItems, renderCommandList } from '../src/admin/command-palette.js';
+import { analyticsView, getRangeCompletionRate } from '../src/admin/analytics-view.js';
+import { renderPublicationProof } from '../src/admin/studio/editor-proof.js';
 import { mediaView, overview, postsView } from '../src/admin/views.js';
 import {
   estimateReadingStats,
@@ -118,14 +121,82 @@ test('editor and workspace views render split mode, zen toggle, quick tags, cont
     settings: { identity: { brand: 'HUAOVO', description: '简介', avatar: '' }, friends: [] },
     connection: { mode: 'database' },
   };
-  const overviewHtml = overview(workspace, false, { direct: true });
-  const postsHtml = postsView(workspace, { state: 'all', search: '', origin: '', sort: 'newest' });
-  assert.match(overviewHtml, /CONTINUE WRITING/);
+  const overviewHtml = overview(workspace, false, { direct: true, analyticsIgnored: true });
+  const overviewWithRecent = overview(workspace, false, {
+    direct: true,
+    analyticsIgnored: true,
+    recentWork: { slug: '2026-11-18-note-demo', status: 'draft', title: '草稿标题', section: '架构总览', updatedAt: Date.now() },
+  });
+  const postsHtml = postsView(workspace, { state: 'all', search: '', origin: '', sort: 'newest' }, new Set(), { categories: ['软件工程与系统'] });
+  assert.match(overviewHtml, /待完成草稿/);
+  assert.match(overviewHtml, /其中手写 0 篇/);
+  assert.match(overviewWithRecent, /继续上次写作/);
+  assert.match(overviewWithRecent, /上次章节：架构总览/);
+  assert.match(overviewHtml, /本机已免统计/);
   assert.match(overviewHtml, /class="badge origin-human"/);
   assert.match(postsHtml, /id="post-sort"/);
   assert.match(postsHtml, /id="post-origin"/);
+  assert.match(postsHtml, /id="post-category"/);
   assert.match(postsHtml, /class="badge origin-ai"/);
+  assert.match(editorHtml, /data-action="jump-outline"/);
   assert.match(mediaView(workspace), /id="media-dropzone"/);
+
+  const proofHtml = renderPublicationProof({ ...draftPost, data: { ...draftPost.data, origin: 'human' } });
+  assert.match(proofHtml, /data-publication-proof/);
+  assert.match(proofHtml, /data-source-line="1"/);
+  assert.match(proofHtml, /data-proof-jump/);
+
+  assert.equal(
+    getRangeCompletionRate({
+      posts: [
+        { rangeVisitors: 10, rangeCompletedReads: 4 },
+        { rangeVisitors: 10, rangeCompletedReads: 6 },
+      ],
+    }),
+    0.5,
+  );
+  assert.equal(getRangeCompletionRate({ posts: [{ rangeVisitors: 0, rangeCompletedReads: 0 }] }), null);
+});
+
+test('command palette filters actions/posts cleanly and analytics guard bar renders protection toggles', () => {
+  const items = buildCommandItems({
+    posts: [
+      { slug: 'my-rust-note', status: 'published', data: { title: 'Rust 内存模型复盘', category: '软件工程与系统', pubDate: '2026-11-20', origin: 'human' } },
+      { slug: 'draft-idea', status: 'draft', data: { title: '待写草稿', category: '生活随笔与杂项', pubDate: '2026-11-26', origin: 'human' } },
+    ],
+    direct: true,
+    theme: 'dark',
+    analyticsIgnored: true,
+  });
+  const rustMatches = filterCommandItems(items, 'rust');
+  assert.equal(rustMatches.length, 1);
+  assert.equal(rustMatches[0].route, 'editor/my-rust-note/published');
+
+  const ignoreMatches = filterCommandItems(items, 'notrack');
+  assert.ok(ignoreMatches.length >= 2);
+
+  const listHtml = renderCommandList(rustMatches, 0);
+  assert.match(listHtml, /role="option"/);
+  assert.match(listHtml, /Rust 内存模型复盘/);
+
+  const analyticsHtml = analyticsView(
+    {
+      rangeDays: 30,
+      todayDay: '2026-12-27',
+      startDay: '2026-11-28',
+      summary: { todayViews: 1, todayVisitors: 1, rangeViews: 10, rangeVisitors: 5, totalViews: 10, totalVisitors: 5, totalCompletedReads: 2, avgReadSeconds: 60, completionRate: 0.4 },
+      daily: [{ day: '2026-12-26', views: 5, visitors: 3, completedReads: 1, avgReadSeconds: 60 }, { day: '2026-12-27', views: 1, visitors: 1, completedReads: 0, avgReadSeconds: 0 }],
+      posts: [],
+      pages: [],
+      originBreakdown: [],
+      dimensions: { referrers: [], countries: [], devices: [], os: [], browsers: [], hourly: [] },
+    },
+    { days: 30, analyticsIgnored: true },
+  );
+  assert.match(analyticsHtml, /data-action="toggle-analytics-ignore"/);
+  assert.match(analyticsHtml, /data-action="copy-notrack-link"/);
+  assert.match(analyticsHtml, /analytics-trend-svg/);
+  assert.match(analyticsHtml, /本设备已排除统计/);
 });
 
 test('public origin distinction stays subtle without explicit AI writing labels', async () => {

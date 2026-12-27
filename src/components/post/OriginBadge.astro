@@ -9,7 +9,6 @@ interface Props {
 
 const { origin, linked = true, compact = false } = Astro.props;
 const meta = originMeta(origin);
-const iconClass = meta.key === 'human' ? 'fa-solid fa-pen-nib' : 'fa-regular fa-file-lines';
 const classes = [
   'origin-badge',
   `origin-badge--${meta.key}`,
@@ -23,12 +22,20 @@ const classes = [
     title={`仅看「${meta.label}」文章（${meta.hint}）`}
     aria-label={`内容形式：${meta.label}（${meta.hint}）`}
   >
-    <i class={iconClass} aria-hidden="true"></i>
+    {meta.key === 'human' ? (
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11.5 2.5a1.8 1.8 0 0 1 2.5 2.5L5.8 13.2 2.5 14l.8-3.3 8.2-8.2Z" />
+      </svg>
+    ) : (
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="2.2" width="10" height="11.6" rx="1.2" />
+        <path d="M5.5 6h5M5.5 8.8h5M5.5 11.4h3" />
+      </svg>
+    )}
     <span>{meta.label}</span>
   </a>
 ) : (
   <span class={classes} title={meta.hint}>
-    <i class={iconClass} aria-hidden="true"></i>
     <span>{meta.label}</span>
   </span>
 )}

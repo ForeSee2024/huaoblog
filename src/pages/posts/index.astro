@@ -17,91 +17,94 @@ for (const post of posts) {
 }
 ---
 <BaseLayout title={`技术博文 | ${site.name}`}>
-  <div class="flex flex-col lg:flex-row gap-8 items-start">
-    <Sidebar />
-    <main class="w-full lg:flex-1 flex flex-col gap-6 min-w-0 order-1 lg:order-2">
-      <header class="cyber-card p-6 md:p-7">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
-          <div>
-            <p class="text-xs font-mono text-[var(--accent)] mb-2">KNOWLEDGE / NOTES</p>
-            <h1 class="text-2xl md:text-3xl font-extrabold text-[var(--text-hero)]">技术博文专栏</h1>
-          </div>
-          <div class="relative w-full sm:w-64">
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[var(--text-dim)] pointer-events-none" aria-hidden="true"></i>
-            <label class="sr-only" for="posts-quick-search">页内筛选文章</label>
-            <input
-              id="posts-quick-search"
-              type="search"
-              placeholder="快速筛选标题、摘要或标签…"
-              autocomplete="off"
-              class="w-full pl-9 pr-3.5 py-2 rounded-full bg-[var(--bg-input)] border border-[var(--border-card)] focus:border-[var(--accent)] focus:outline-none text-xs text-[var(--text-hero)] placeholder:text-[var(--text-dim)] transition-colors"
-            />
-          </div>
+  <main>
+    <header class="page-editorial-head">
+      <div class="page-editorial-head-top">
+        <div>
+          <h1>技术博文</h1>
+          <p>按知识体系分类、内容形式或关键词实时筛选全部已发表文章。</p>
         </div>
+        <div class="posts-search-box">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7.2" cy="7.2" r="4.8" />
+            <path d="m11 11 3.2 3.2" />
+          </svg>
+          <label class="sr-only" for="posts-quick-search">页内筛选文章</label>
+          <input
+            id="posts-quick-search"
+            type="search"
+            placeholder="筛选标题、摘要或标签…"
+            autocomplete="off"
+          />
+        </div>
+      </div>
 
-        <div class="flex flex-wrap gap-2 text-xs" id="category-filter-bar" aria-label="按分类筛选文章">
-          {['全部', ...categories].map((name, index) => {
-            const count = index === 0 ? posts.length : (catCounts[name] || 0);
-            return (
+      <div class="posts-filter-shell">
+        <div class="posts-filter-row">
+          <div class="posts-filter-tabs" id="category-filter-bar" role="group" aria-label="按分类筛选文章">
+            {['全部', ...categories].map((name, index) => {
+              const count = index === 0 ? posts.length : (catCounts[name] || 0);
+              return (
+                <button
+                  type="button"
+                  data-category={index === 0 ? '' : name}
+                  aria-pressed={index === 0 ? 'true' : 'false'}
+                  class="post-filter"
+                >
+                  <span>{name}</span>
+                  <small class="post-filter-count">{count}</small>
+                </button>
+              );
+            })}
+          </div>
+
+          <div class="posts-filter-tabs" id="origin-filter-bar" role="group" aria-label="按内容形式筛选">
+            {[
+              ['', '全部形式', posts.length],
+              ['human', ORIGIN_DISPLAY.human.label, originCounts.human],
+              ['ai', ORIGIN_DISPLAY.ai.label, originCounts.ai],
+            ].map(([key, label, count], index) => (
               <button
                 type="button"
-                data-category={index === 0 ? '' : name}
+                data-origin={key}
                 aria-pressed={index === 0 ? 'true' : 'false'}
                 class="post-filter"
               >
-                <span>{name}</span>
+                <span>{label}</span>
                 <small class="post-filter-count">{count}</small>
               </button>
-            );
-          })}
-        </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs mt-3 pt-3 border-t border-[var(--border-subtle)]" id="origin-filter-bar" aria-label="按创作形式筛选">
-          <span class="text-[11px] text-[var(--text-dim)] mr-1 font-medium">内容形式：</span>
-          {[
-            ['', '全部', posts.length, ''],
-            ['human', ORIGIN_DISPLAY.human.label, originCounts.human, 'fa-solid fa-pen-nib'],
-            ['ai', ORIGIN_DISPLAY.ai.label, originCounts.ai, 'fa-regular fa-file-lines'],
-          ].map(([key, label, count, glyph], index) => (
-            <button
-              type="button"
-              data-origin={key}
-              aria-pressed={index === 0 ? 'true' : 'false'}
-              class="post-filter post-filter--origin"
-            >
-              {glyph && <i class={`${glyph} text-[10px]`} aria-hidden="true"></i>}
-              <span>{label}</span>
-              <small class="post-filter-count">{count}</small>
-            </button>
-          ))}
-        </div>
-        <div id="active-filters" class="flex flex-wrap gap-2 mt-3 text-xs empty:hidden"></div>
-        <p id="filter-results-count" class="mt-4 text-xs text-[var(--text-muted)]" role="status">共 {posts.length} 篇文章</p>
-      </header>
-
-      <div class="flex flex-col gap-4" id="posts-container">
-        {posts.map(post => (
-          <div
-            class="post-item-wrap"
-            data-category={post.data.category}
-            data-origin={getPostOrigin(post)}
-            data-tags={JSON.stringify(post.data.tags)}
-            data-series={post.data.series || ''}
-            data-search={`${post.data.title} ${post.data.description} ${(post.data.tags || []).join(' ')} ${post.data.series || ''}`.toLowerCase()}
-          >
-            <PostCard post={post} />
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
-      <div id="posts-empty" class="cyber-card p-10 text-center" hidden>
-        <p class="text-sm font-bold text-[var(--text-hero)] mb-2">暂时没有符合条件的文章</p>
-        <p class="text-xs text-[var(--text-muted)] mb-4">尝试切换其他分类或清空当前搜索词。</p>
-        <button type="button" id="clear-post-filters" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)] hover:opacity-90 cursor-pointer">
-          清除全部筛选
-        </button>
+        <div id="active-filters" class="flex flex-wrap gap-2 text-xs empty:hidden"></div>
+        <p id="filter-results-count" class="text-xs text-[var(--text-dim)] font-mono" role="status">共 {posts.length} 篇文章</p>
       </div>
-    </main>
-  </div>
+    </header>
+
+    <div class="entry-stream" id="posts-container">
+      {posts.map((post) => (
+        <div
+          class="post-item-wrap"
+          data-category={post.data.category}
+          data-origin={getPostOrigin(post)}
+          data-tags={JSON.stringify(post.data.tags)}
+          data-series={post.data.series || ''}
+          data-search={`${post.data.title} ${post.data.description} ${(post.data.tags || []).join(' ')} ${post.data.series || ''}`.toLowerCase()}
+        >
+          <PostCard post={post} />
+        </div>
+      ))}
+    </div>
+
+    <div id="posts-empty" class="empty-journal-state" hidden>
+      <h2>没有符合条件的文章</h2>
+      <p>尝试切换其他分类或清空当前搜索词。</p>
+      <button type="button" id="clear-post-filters" class="journal-btn-primary">清除全部筛选</button>
+    </div>
+
+    <Sidebar posts={posts} />
+  </main>
 </BaseLayout>
 
 <script>
@@ -163,52 +166,16 @@ for (const post of posts) {
     applyFilters();
   }
 
-  buttons.forEach(button => button.addEventListener('click', () => updateFilter('cat', button.dataset.category || '')));
-  originButtons.forEach(button => button.addEventListener('click', () => updateFilter('origin', button.dataset.origin || '')));
+  buttons.forEach((button) => button.addEventListener('click', () => updateFilter('cat', button.dataset.category || '')));
+  originButtons.forEach((button) => button.addEventListener('click', () => updateFilter('origin', button.dataset.origin || '')));
   searchInput?.addEventListener('input', applyFilters);
   document.getElementById('clear-post-filters')?.addEventListener('click', () => {
     if (searchInput) searchInput.value = '';
     const url = new URL(location.href);
-    ['cat', 'tag', 'series', 'origin'].forEach(key => url.searchParams.delete(key));
+    ['cat', 'tag', 'series', 'origin'].forEach((key) => url.searchParams.delete(key));
     history.pushState(null, '', url);
     applyFilters();
   });
   window.addEventListener('popstate', applyFilters);
   applyFilters();
 </script>
-
-<style>
-  .post-filter {
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    border: 1px solid var(--border-card);
-    border-radius: 99px;
-    padding: 0.35rem 0.82rem;
-    background: var(--bg-glass);
-    color: var(--text-muted);
-    font-weight: 600;
-    cursor: pointer;
-    transition: color 160ms, background 160ms, border-color 160ms;
-  }
-  .post-filter-count {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    opacity: 0.75;
-  }
-  .post-filter[aria-pressed="true"],
-  .post-filter.is-chip {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    border-color: var(--accent);
-  }
-  .post-filter:hover {
-    border-color: var(--accent);
-  }
-  .post-filter--origin {
-    min-height: 30px;
-    padding: 0.25rem 0.68rem;
-    font-size: 0.72rem;
-  }
-</style>
