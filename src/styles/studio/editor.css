@@ -1,0 +1,442 @@
+/* Studio shell owns the bar height. The document and the inspector scroll
+   independently in split view. Publication typography lives in prose.css. */
+#article-form {
+  --editor-inset: var(--studio-topbar-height, 64px);
+  --editor-width: 56rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+#article-form [hidden], #recovery-banner[hidden] { display: none; }
+.editor-heading, .editor-heading-left, .editor-actions, .recovery-banner,
+.recovery-banner > div, .editor-bottom, .editor-meta-counters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.editor-heading, .recovery-banner, .editor-bottom { justify-content: space-between; }
+.editor-heading {
+  border-bottom: 1px solid var(--border-subtle);
+  padding-block: .25rem 1rem;
+}
+.editor-actions { margin-inline-start: auto; }
+.editor-save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin-inline-end: .75rem;
+  font: var(--fs-meta)/var(--leading-ui) var(--font-sans);
+  color: var(--text-muted);
+}
+.editor-save-pill.is-dirty { color: var(--status-warn); }
+.editor-save-pill.is-dirty::before {
+  content: "";
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.recovery-banner {
+  margin-top: 1rem;
+  padding: .75rem 1rem;
+  border-left: 2px solid currentColor;
+  color: var(--status-warn);
+  background-color: var(--status-warn-soft);
+  font-size: var(--fs-ui);
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.editor-document {
+  min-width: 0;
+  width: 100%;
+  container: draft / inline-size;
+}
+.editor-document-head, .editor-toolbar, .editor-bottom, .editor-canvas {
+  width: min(100%, var(--editor-width));
+  margin-inline: auto;
+}
+.editor-document-head {
+  width: min(100%, var(--reading-measure));
+  padding-block: clamp(2rem, 6cqi, 5rem) 1.25rem;
+  font-size: var(--fs-body);
+}
+.editor-document-head textarea, .editor-canvas .markdown-source {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  border-radius: 0;
+  color: var(--text-main);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  caret-color: var(--accent);
+  resize: none;
+  scroll-margin-block-start: calc(var(--editor-inset) + 7rem);
+}
+.editor-document-head textarea {
+  margin: 0;
+  padding: .25rem 0;
+  field-sizing: content;
+  overflow-y: auto;
+  font: inherit;
+  line-height: 1.7;
+}
+.editor-document-head .article-title-input {
+  color: var(--text-hero);
+  font: 600 var(--fs-title)/var(--leading-heading) var(--font-editorial);
+  letter-spacing: -.008em;
+  min-height: 1.55em;
+}
+.editor-document-head .article-description-input {
+  margin-top: .75rem;
+  min-height: 3.95em;
+  color: var(--text-muted);
+}
+.editor-document-head textarea::placeholder, .editor-canvas .markdown-source::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+.editor-meta-counters, .editor-bottom {
+  color: var(--text-dim);
+  font: var(--fs-caption)/1.65 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  column-gap: 1rem;
+}
+.editor-meta-counters { justify-content: flex-end; padding-top: .5rem; }
+.editor-bottom {
+  border-top: 1px solid var(--border-subtle);
+  padding-block: .875rem;
+}
+.editor-shortcuts-hint code { color: var(--text-muted); font-family: var(--font-mono); }
+#article-form :is(button, summary, input, select, textarea, [tabindex]):not(.publication *):focus-visible,
+.editor-heading :focus-visible, .recovery-banner :focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+#article-form .editor-document-head textarea:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+/* The toolbar follows the manuscript. On narrow canvases only the commands
+   scroll sideways. Modes and the exit from proof remain directly reachable. */
+.editor-toolbar, .editor-formats, .editor-modes, .inspector-switches {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.editor-toolbar {
+  position: sticky;
+  top: var(--editor-inset);
+  z-index: 5;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+  padding-block: .4rem;
+  background: var(--bg-base);
+  border-block: 1px solid var(--border-subtle);
+}
+.editor-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: .3em;
+  min-height: 2.125rem;
+  border: 0;
+  padding: .25rem .52rem;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 var(--fs-meta)/var(--leading-ui) var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.editor-toolbar button:hover, .outline-jump-btn:hover, .quick-tag-chip:hover {
+  color: var(--text-hero);
+  background-color: var(--bg-hover);
+}
+.editor-toolbar button:is([aria-selected="true"], [aria-expanded="true"]) {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+}
+#article-form .editor-toolbar button:focus-visible { outline-offset: -2px; }
+.editor-toolbar svg { width: 1rem; height: 1rem; }
+.editor-formats {
+  flex: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.editor-formats .icon-button { width: 2.125rem; padding-inline: 0; }
+.toolbar-divider {
+  width: 1px;
+  height: 1.2rem;
+  background: var(--border-subtle);
+  margin-inline: .25rem;
+  flex: none;
+}
+.editor-modes, .inspector-switches { flex: none; }
+.inspector-switches { padding-inline-start: .5rem; border-left: 1px solid var(--border-subtle); }
+.editor-document:has([data-mode="preview"][aria-selected="true"]) :is(.editor-formats,.editor-document-head) {
+  display: none;
+}
+.editor-document:has([data-mode="preview"][aria-selected="true"]) .editor-toolbar { border-top: 0; }
+.editor-document:has([data-mode="split"][aria-selected="true"]) { --editor-width: 100%; }
+
+.editor-canvas { min-width: 0; min-height: 50svh; }
+.editor-canvas .loading-state { padding: 3.75rem 1.25rem; }
+.editor-canvas .markdown-source {
+  font: 400 .96rem/1.92 var(--font-mono);
+  tab-size: 2;
+  padding: 1.6rem clamp(.375rem, 2.5cqi, 1.6rem) 3rem;
+  min-height: 24rem;
+  height: calc(100svh - var(--editor-inset) - 9rem);
+  resize: vertical;
+}
+#article-form .editor-canvas .markdown-source:focus-visible { outline-offset: -2px; }
+.editor-canvas .markdown-source.is-dragover {
+  background-color: var(--bg-selected);
+  outline: 2px dashed var(--accent);
+  outline-offset: -5px;
+}
+.editor-split-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  height: max(24rem, calc(100svh - var(--editor-inset) - 9rem));
+}
+.editor-split-left, .editor-split-right { min-width: 0; min-height: 0; }
+.editor-canvas .split-markdown-source { height: 100%; min-height: 0; resize: none; background: var(--bg-inset); }
+.editor-split-right {
+  border-left: 1px solid var(--border-subtle);
+  padding-inline: clamp(1rem, 2.2cqi, 2rem);
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+#split-preview-pane { padding-bottom: 4rem; }
+[data-publication-proof] [data-source-line] { cursor: pointer; }
+[data-publication-proof] .section-anchor[data-proof-jump] {
+  color: var(--text-main);
+  opacity: .32;
+}
+[data-publication-proof] [data-source-line]:is(:hover, :focus-within) > .section-anchor[data-proof-jump] {
+  color: var(--accent);
+  opacity: 1;
+}
+@media (hover: none), (forced-colors: active), (prefers-contrast: more) {
+  [data-publication-proof] .section-anchor[data-proof-jump] { opacity: 1; }
+}
+
+/* Milkdown's variables are scoped to the live editable surface. */
+.editor-canvas .milkdown {
+  --crepe-color-background: var(--bg-base);
+  --crepe-color-on-background: var(--text-main);
+  --crepe-color-surface: var(--bg-surface-elevated);
+  --crepe-color-surface-low: var(--bg-inset);
+  --crepe-color-on-surface: var(--text-main);
+  --crepe-color-on-surface-variant: var(--text-muted);
+  --crepe-color-outline: var(--border-control);
+  --crepe-color-primary: var(--accent);
+  --crepe-color-secondary: var(--accent-soft);
+  --crepe-color-on-secondary: var(--text-main);
+  --crepe-color-inverse: var(--text-main);
+  --crepe-color-on-inverse: var(--bg-base);
+  --crepe-color-inline-code: var(--accent);
+  --crepe-color-error: var(--status-danger);
+  --crepe-color-hover: var(--bg-hover);
+  --crepe-color-selected: var(--bg-selected);
+  --crepe-color-inline-area: var(--bg-inset);
+  --crepe-font-default: var(--font-sans);
+  --crepe-font-title: var(--font-sans);
+  --crepe-font-code: var(--font-mono);
+  --crepe-shadow-1: var(--shadow-popover);
+  --crepe-shadow-2: var(--shadow-modal);
+  --crepe-base-font-size: var(--fs-body);
+}
+.editor-canvas .milkdown .ProseMirror {
+  padding: 1.75rem max(1.75rem, calc((100% - var(--reading-measure)) / 2)) 5rem;
+  min-height: max(24rem, 54svh);
+  font: var(--fs-body)/var(--leading-body) var(--font-sans);
+  caret-color: var(--accent);
+}
+.editor-canvas .milkdown .ProseMirror p { margin-block: .85em; line-height: var(--leading-body); }
+.editor-canvas .milkdown .ProseMirror :is(h1,h2,h3) {
+  font-weight: 650;
+  line-height: 1.45;
+  margin-block: 1.7em .75em;
+  color: var(--text-hero);
+}
+.editor-canvas .milkdown .ProseMirror h1 { font-size: 1.75em; }
+.editor-canvas .milkdown .ProseMirror h2 { font-size: 1.45em; }
+.editor-canvas .milkdown .ProseMirror h3 { font-size: 1.2em; }
+.editor-canvas .milkdown .ProseMirror a { color: var(--accent); text-decoration: underline; }
+.editor-canvas .milkdown .ProseMirror blockquote {
+  border-left: 2px solid var(--border-control);
+  color: var(--text-muted);
+  padding-inline-start: 1em;
+}
+.editor-canvas .milkdown .milkdown-code-block {
+  margin-block: 1.25rem;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.editor-canvas .milkdown :is(.cm-editor, .cm-gutters) { color: var(--text-main); background: transparent; }
+.editor-canvas .milkdown .article-editor-image { max-width: 100%; height: auto; }
+
+/* Inspector is a sibling of the writing surface, inside the same form. */
+.editor-inspector {
+  box-sizing: border-box;
+  width: clamp(17rem, 22vw, 21rem);
+  margin-inline-start: 2rem;
+  border-inline-start: 1px solid var(--border-subtle);
+  padding: 1.5rem .875rem 2rem 1.5rem;
+  position: sticky;
+  top: var(--editor-inset);
+  max-height: calc(100svh - var(--editor-inset));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: var(--fs-ui);
+}
+.editor-inspector h2 {
+  color: var(--text-hero);
+  margin: 0 2.25rem 1.25rem 0;
+  font: 600 1.05rem/1.75 var(--font-sans);
+}
+.editor-inspector [data-inspector-close] { position: absolute; top: 1.25rem; right: .875rem; }
+.inspector-section + .inspector-section, .editor-guide {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+.inspector-section .field, .inspector-section .toggle-row, .inspector-section details { margin-top: 1rem; }
+.inspector-section :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 0; }
+.editor-inspector summary { cursor: pointer; font-weight: 550; }
+.editor-inspector .field-hint, .editor-guide p {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.65;
+  margin-block: .5rem;
+}
+.article-status-row, .quick-tag-picks { display: flex; flex-wrap: wrap; gap: .375rem; }
+.quick-tag-chip, .outline-jump-btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.quick-tag-chip {
+  font-size: var(--fs-caption);
+  padding: .375rem .5rem;
+  border: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+.quick-tag-chip.active { background: var(--accent-soft); color: var(--accent); border-color: currentColor; }
+.inspector-section .cover-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  color: var(--text-muted);
+  background-color: var(--bg-inset);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-control);
+  overflow: hidden;
+  cursor: pointer;
+}
+.inspector-section .cover-picker:hover { color: var(--accent); border-color: currentColor; }
+.cover-picker img { width: 100%; height: 100%; object-fit: contain; }
+.editor-outline-list { list-style: none; margin: 0; padding: 0; }
+.outline-jump-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .75rem;
+  align-items: baseline;
+  width: 100%;
+  line-height: 1.6;
+  padding: .6rem .375rem;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+.depth-3 .outline-jump-btn {
+  padding-inline-start: 1.5rem;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+.outline-level { font: var(--fs-caption)/1.5 var(--font-mono); color: var(--text-dim); }
+.outline-jump-btn[aria-current] { color: var(--accent); background: var(--accent-soft); }
+
+/* Zen preserves save, recovery, preview, keyboard controls and the exit. */
+body.editor-zen {
+  --admin-sidebar: 0px;
+  --studio-topbar-height: 0px;
+  grid-template-columns: minmax(0, 1fr);
+}
+body.editor-zen :is(.console-nav,.console-topbar,.console-footer,.editor-heading-left,.editor-shortcuts-hint) {
+  display: none;
+}
+body.editor-zen .console-body { width: 100%; margin-inline-start: 0; padding-inline-start: 0; }
+body.editor-zen .console-main { max-width: none; margin-inline: auto; }
+body.editor-zen .editor-heading { justify-content: center; border: 0; padding-block: .5rem; }
+body.editor-zen .editor-actions { margin-inline: auto; }
+body.editor-zen .editor-document:not(:has(.editor-split-pane)) .editor-toolbar { max-width: var(--reading-stage); }
+
+@media (max-width: 72rem) {
+  .editor-grid { display: block; }
+  .editor-inspector { width: 100%; margin-inline: 0; }
+  #article-form[data-inspector] .editor-inspector {
+    position: fixed;
+    inset: var(--editor-inset) 0 0 auto;
+    z-index: 20;
+    width: min(23rem, 94vw);
+    height: calc(100dvh - var(--editor-inset));
+    max-height: none;
+    padding: 1.5rem 1.25rem max(2rem, env(safe-area-inset-bottom));
+    background: var(--bg-surface-elevated);
+    box-shadow: var(--shadow-popover);
+  }
+}
+@container draft (width < 54rem) {
+  .editor-toolbar { flex-wrap: wrap; }
+  .editor-formats { flex-basis: 100%; }
+  .editor-split-pane {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 4fr) minmax(0, 6fr);
+    height: max(32rem, calc(100svh - var(--editor-inset) - 10rem));
+  }
+  .editor-split-right { border: 0; border-top: 1px solid var(--border-control); padding-inline: .75rem; }
+  .editor-canvas .split-markdown-source { padding: .9rem; }
+}
+@container draft (width < 30rem) {
+  .editor-toolbar { column-gap: .25rem; }
+  .editor-toolbar button { font-size: var(--fs-caption); min-height: 2.5rem; padding-inline: .3rem; }
+  .inspector-switches { border: 0; padding: 0; margin-left: auto; }
+  .inspector-switches svg, .editor-shortcuts-hint { display: none; }
+  .editor-canvas .milkdown .ProseMirror { padding-inline: 1.25rem .25rem; }
+  .editor-canvas .markdown-source { font-size: 1rem; }
+}
+@media (max-width: 42rem) {
+  .editor-actions { margin: 0; width: 100%; gap: .35rem; }
+  .editor-save-pill { flex: 1 0 100%; }
+  .editor-actions .button { padding-inline: .5rem; font-size: var(--fs-meta); }
+  .editor-actions .button svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-heading *, #article-form *, .recovery-banner * {
+    transition-duration: 0s;
+    animation-duration: 0s;
+    scroll-behavior: auto;
+  }
+}

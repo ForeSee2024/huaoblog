@@ -7,7 +7,8 @@ import { validateSettings } from '../src/admin/settings-model.js';
 import { collectAllKnownTags, filterPosts } from '../src/admin/view-model.js';
 import { buildLoginPromptCopy, buildRecoveryKey, scanLocalDrafts } from '../src/admin/session-recovery.js';
 import { buildCommandItems, filterCommandItems, renderCommandList } from '../src/admin/command-palette.js';
-import { analyticsView } from '../src/admin/analytics-view.js';
+import { analyticsView, getRangeCompletionRate } from '../src/admin/analytics-view.js';
+import { renderPublicationProof } from '../src/admin/studio/editor-proof.js';
 import { mediaView, overview, postsView } from '../src/admin/views.js';
 import {
   estimateReadingStats,
@@ -121,8 +122,16 @@ test('editor and workspace views render split mode, zen toggle, quick tags, cont
     connection: { mode: 'database' },
   };
   const overviewHtml = overview(workspace, false, { direct: true, analyticsIgnored: true });
+  const overviewWithRecent = overview(workspace, false, {
+    direct: true,
+    analyticsIgnored: true,
+    recentWork: { slug: '2026-11-18-note-demo', status: 'draft', title: '草稿标题', section: '架构总览', updatedAt: Date.now() },
+  });
   const postsHtml = postsView(workspace, { state: 'all', search: '', origin: '', sort: 'newest' }, new Set(), { categories: ['软件工程与系统'] });
-  assert.match(overviewHtml, /继续上次写作/);
+  assert.match(overviewHtml, /待完成草稿/);
+  assert.match(overviewHtml, /其中手写 0 篇/);
+  assert.match(overviewWithRecent, /继续上次写作/);
+  assert.match(overviewWithRecent, /上次章节：架构总览/);
   assert.match(overviewHtml, /本机已免统计/);
   assert.match(overviewHtml, /class="badge origin-human"/);
   assert.match(postsHtml, /id="post-sort"/);
@@ -131,6 +140,22 @@ test('editor and workspace views render split mode, zen toggle, quick tags, cont
   assert.match(postsHtml, /class="badge origin-ai"/);
   assert.match(editorHtml, /data-action="jump-outline"/);
   assert.match(mediaView(workspace), /id="media-dropzone"/);
+
+  const proofHtml = renderPublicationProof({ ...draftPost, data: { ...draftPost.data, origin: 'human' } });
+  assert.match(proofHtml, /data-publication-proof/);
+  assert.match(proofHtml, /data-source-line="1"/);
+  assert.match(proofHtml, /data-proof-jump/);
+
+  assert.equal(
+    getRangeCompletionRate({
+      posts: [
+        { rangeVisitors: 10, rangeCompletedReads: 4 },
+        { rangeVisitors: 10, rangeCompletedReads: 6 },
+      ],
+    }),
+    0.5,
+  );
+  assert.equal(getRangeCompletionRate({ posts: [{ rangeVisitors: 0, rangeCompletedReads: 0 }] }), null);
 });
 
 test('command palette filters actions/posts cleanly and analytics guard bar renders protection toggles', () => {

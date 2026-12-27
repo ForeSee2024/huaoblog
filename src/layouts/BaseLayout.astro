@@ -1,7 +1,6 @@
 ---
-// BaseLayout.astro: 全站通用基础布局
+// BaseLayout.astro: HuaOvO Journal 全站基础外壳（清透纸墨底布，无全屏噪杂动画干扰阅读）
 import ThemeScript from '../components/common/ThemeScript.astro';
-import ThreeWaveBg from '../components/common/ThreeWaveBg.astro';
 import HeaderNav from '../components/layout/HeaderNav.astro';
 import SearchModal from '../components/common/SearchModal.astro';
 import Toast from '../components/common/Toast.astro';
@@ -32,7 +31,6 @@ const analytics = analyticsTarget === false
   ? null
   : analyticsTarget || (knownPublicPages.has(normalizedPath) ? { type: 'page', key: normalizedPath } : null);
 const canonical = Astro.site ? new URL(currentPath, Astro.site) : undefined;
-const renderThree = settings.appearance.backgroundEffect;
 const icpHref = safeExternalHref(settings.footer.icpUrl);
 ---
 <!DOCTYPE html>
@@ -50,51 +48,48 @@ const icpHref = safeExternalHref(settings.footer.icpUrl);
   <meta property="og:site_name" content={site.name} />
   <meta property="og:type" content={currentPath.startsWith('/posts/') ? 'article' : 'website'} />
 
-  <!-- 免闪烁系统自适应深浅主题与强调色探测 -->
   <ThemeScript />
 
-  <!-- 现代字体体系与专业矢量图标库 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href={site.fonts} rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href={site.fonts} rel="stylesheet" />
 </head>
 <body
   class="selection:bg-[var(--accent)] selection:text-[var(--accent-contrast)]"
   data-analytics-type={analytics?.type}
   data-analytics-key={analytics?.key}
 >
-  <a href="#page-main-workspace" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[80] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--accent)] focus:text-[var(--accent-contrast)] focus:font-bold focus:text-xs">跳到正文内容</a>
+  <a href="#page-main-workspace" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:px-4 focus:py-2 focus:rounded-[var(--radius-sm)] focus:bg-[var(--accent)] focus:text-[var(--accent-contrast)] focus:font-semibold focus:text-xs">跳到正文内容</a>
 
-  <!-- 极光环境层、纳米工程网格层与 Three.js 3D 拓扑波浪画布 -->
-  <div class="bg-aurora-layer" aria-hidden="true"></div>
-  <div class="bg-grid-layer" aria-hidden="true"></div>
-  {renderThree && <ThreeWaveBg />}
+  <HeaderNav currentPath={currentPath} />
 
-  <!-- 顶部悬浮胶囊导航 -->
-  <div data-pagefind-ignore>
-    <HeaderNav currentPath={currentPath} />
-  </div>
-
-  <!-- 主体工作区容器 -->
-  <div id="page-main-workspace" class:list={['relative z-10 pt-24 pb-16 min-h-screen mx-auto px-4 sm:px-6', wideStage ? 'max-w-[92rem]' : 'max-w-7xl']}>
+  <div id="page-main-workspace" class:list={['site-workspace', { 'is-wide': wideStage }]}>
     <slot />
   </div>
 
-  <!-- 悬浮回到顶部按钮 -->
   <button type="button" id="btn-back-to-top" class="back-to-top-btn" aria-label="回到页面顶部" title="回到顶部">
-    <i class="fa-solid fa-arrow-up text-xs" aria-hidden="true"></i>
+    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 13V3.5M4 7l4-4 4 4" />
+    </svg>
   </button>
 
-  <!-- 全局检索模态框与通知 Toast -->
   <SearchModal />
   <Toast />
 
-  <!-- 极客页脚 -->
-  <footer data-pagefind-ignore class="relative z-10 text-center py-9 border-t border-[var(--border-subtle)] text-xs text-[var(--text-dim)]">
-    <p class="mb-1.5 font-semibold text-[var(--text-muted)]">{site.name}{settings.footer.text && <> · {settings.footer.text}</>}</p>
-    <p>© {new Date().getFullYear()} {site.author} · <a href="/archive" class="hover:text-[var(--accent)] transition-colors">文章归档</a> · <a href="/admin/" class="hover:text-[var(--accent)] transition-colors">管理后台</a></p>
-    {settings.footer.icp && <p class="mt-2">{icpHref ? <a href={icpHref} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">{settings.footer.icp}</a> : settings.footer.icp}</p>}
+  <footer data-pagefind-ignore class="site-footer">
+    <div class="site-footer-inner">
+      <p class="site-footer-brand">{site.name}{settings.footer.text && <> · {settings.footer.text}</>}</p>
+      <div class="site-footer-links">
+        <span>© {new Date().getFullYear()} {site.author}</span>
+        <a href="/archive">文章归档</a>
+        <a href="/admin/">管理后台</a>
+        {settings.footer.icp && (
+          icpHref
+            ? <a href={icpHref} target="_blank" rel="noopener noreferrer">{settings.footer.icp}</a>
+            : <span>{settings.footer.icp}</span>
+        )}
+      </div>
+    </div>
   </footer>
 
   <script>
@@ -106,7 +101,10 @@ const icpHref = safeExternalHref(settings.footer.icpUrl);
       const toggleTopBtn = () => topBtn.classList.toggle('is-visible', window.scrollY > 420);
       window.addEventListener('scroll', toggleTopBtn, { passive: true });
       toggleTopBtn();
-      topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      topBtn.addEventListener('click', () => {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+      });
     }
   </script>
 </body>

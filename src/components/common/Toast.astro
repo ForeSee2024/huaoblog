@@ -1,27 +1,26 @@
 ---
-// Toast.astro: 全局安全轻量气泡通知容器
+// Toast.astro: 全局轻量通知条（与全站发丝线系统一致，零外部图标依赖）
 ---
-<div class="fixed bottom-16 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2.5 pointer-events-none" id="toast-container" aria-live="polite"></div>
+<div class="fixed bottom-16 sm:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none" id="toast-container" aria-live="polite"></div>
 
 <script>
-  (window as any).showToast = function (title: string, desc = '', iconClass = 'fa-solid fa-circle-check') {
+  (window as any).showToast = function (title: string, desc = '') {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
     const toast = document.createElement('div');
-    toast.className = 'cyber-card pointer-events-auto flex items-center gap-3 px-4 py-3 min-w-[260px] max-w-[360px] bg-[var(--bg-surface)] border border-[var(--border-card)] shadow-2xl transition-all duration-300 transform translate-y-3 opacity-0';
+    toast.className = 'pointer-events-auto flex items-start gap-3 px-4 py-3 min-w-[240px] max-w-[360px] rounded-[var(--radius-md)] bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] transition-opacity transition-transform duration-200 translate-y-2 opacity-0';
+    toast.style.boxShadow = 'var(--shadow-popover)';
 
-    const iconWrap = document.createElement('div');
-    iconWrap.className = 'w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center flex-shrink-0 text-sm';
-    const iconEl = document.createElement('i');
-    iconEl.className = /^[a-z0-9\s-]+$/i.test(iconClass) ? iconClass : 'fa-solid fa-bell';
-    iconEl.setAttribute('aria-hidden', 'true');
-    iconWrap.appendChild(iconEl);
+    const mark = document.createElement('span');
+    mark.className = 'mt-0.5 text-[var(--accent)] flex-shrink-0';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4 6.5 11.6 12.8 4.8"/></svg>';
 
     const textWrap = document.createElement('div');
     textWrap.className = 'min-w-0 flex-1';
     const titleEl = document.createElement('div');
-    titleEl.className = 'text-xs font-bold text-[var(--text-hero)] truncate';
+    titleEl.className = 'text-xs font-semibold text-[var(--text-hero)] truncate';
     titleEl.textContent = title;
     textWrap.appendChild(titleEl);
 
@@ -32,17 +31,17 @@
       textWrap.appendChild(descEl);
     }
 
-    toast.appendChild(iconWrap);
+    toast.appendChild(mark);
     toast.appendChild(textWrap);
     container.appendChild(toast);
 
     requestAnimationFrame(() => {
-      toast.classList.remove('translate-y-3', 'opacity-0');
+      toast.classList.remove('translate-y-2', 'opacity-0');
     });
 
     setTimeout(() => {
-      toast.classList.add('translate-y-3', 'opacity-0');
-      setTimeout(() => toast.remove(), 280);
-    }, 2800);
+      toast.classList.add('translate-y-2', 'opacity-0');
+      setTimeout(() => toast.remove(), 220);
+    }, 2600);
   };
 </script>

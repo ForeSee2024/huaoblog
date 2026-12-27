@@ -1,10 +1,9 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import TableOfContents from '../components/post/TableOfContents.astro';
-import OriginBadge from '../components/post/OriginBadge.astro';
-import { formatDate, type BlogPost } from '../utils/posts';
-import { estimateReadingStats } from '../utils/reading-time.js';
+import type { BlogPost } from '../utils/posts';
 import { safeExternalHref, safeImageSrc, siteFor } from '../config/site';
+import { decoratePublicationCode, renderPublicationHeader } from '../admin/studio/editor-proof.js';
 
 interface Props {
   post: BlogPost;
@@ -14,239 +13,155 @@ interface Props {
 }
 
 const { post, headings, prevPost = null, nextPost = null } = Astro.props;
-const { title, description, pubDate, updatedDate, category, tags, coverImage, series, extraMeta, origin } = post.data;
+const { title, description, tags, series, extraMeta } = post.data;
 const site = siteFor(Astro.locals.siteSettings);
-const cover = safeImageSrc(coverImage || '');
-const repoHref = safeExternalHref(extraMeta?.repoUrl || '');
-const reading = estimateReadingStats(post.body || '');
-const mobileHeadings = headings.filter(h => h.depth <= 3);
-const pubStr = formatDate(pubDate);
-const updatedStr = updatedDate ? formatDate(updatedDate) : '';
+const repo = safeExternalHref(extraMeta?.repoUrl || '');
+const chapters = headings.filter(h => h.depth <= 3);
+const header = renderPublicationHeader(post, { resolveImage: safeImageSrc });
+// [slug].astro passes the sanitized server-rendered Markdown into this slot.
+const body = decoratePublicationCode(await Astro.slots.render('default'));
 ---
-<BaseLayout title={`${title} | ${site.name}`} description={description} analyticsTarget={{ type: 'post', key: post.slug }} wideStage={true}>
-  <!-- 顶部实时激光阅读进度条 -->
-  <div class="reading-laser-track" aria-hidden="true">
-    <div id="reading-laser-bar" class="reading-laser-bar"></div>
-  </div>
-
-  <!-- 对称三栏阅读舞台：保证正文严格位于屏幕视觉正中心 -->
+<BaseLayout title={`${title} | ${site.name}`} description={description}
+  analyticsTarget={{ type: 'post', key: post.slug }} wideStage={true}>
+  <div class="reading-progress" aria-hidden="true"><div id="reading-laser-bar"></div></div>
   <div class="post-reading-stage">
-    <div class="post-reading-rail-left hidden xl:flex">
-      <a href="/posts" class="post-back-pill" title="返回技术博文列表">
-        <i class="fa-solid fa-arrow-left text-[10px]" aria-hidden="true"></i>
-        <span>返回列表</span>
-      </a>
+    <div class="post-reading-rail-left">
+      <a href="/posts" class="post-return"><span aria-hidden="true">←</span> 全部文章</a>
     </div>
-
     <main class="post-reading-main">
-      <header class="post-intro">
-        {cover && <img src={cover} alt="" class="post-cover" />}
-        <div class="post-intro-content">
-          <div class="post-meta">
-            <a href={`/posts?cat=${encodeURIComponent(category)}`} class="post-category">{category}</a>
-            <OriginBadge origin={origin} />
-            <time datetime={pubStr} class="font-mono inline-flex items-center gap-1">
-              <i class="fa-regular fa-calendar text-[11px]" aria-hidden="true"></i>
-              {pubStr}
-            </time>
-            {updatedStr && updatedStr !== pubStr && (
-              <span class="font-mono text-[var(--text-dim)]">更新于 {updatedStr}</span>
-            )}
-            <span class="inline-flex items-center gap-1 font-mono text-[var(--text-dim)]">
-              <i class="fa-regular fa-clock text-[11px]" aria-hidden="true"></i>
-              {reading.label}{reading.words > 0 ? ` · ${reading.words.toLocaleString()} 字` : ''}
-            </span>
-            {extraMeta?.difficulty && (
-              <span class="px-2 py-0.5 rounded bg-[var(--bg-glass)] border border-[var(--border-subtle)] text-[11px] font-semibold">
-                难度：{extraMeta.difficulty}
-              </span>
-            )}
-            {extraMeta?.targetEvent && <span>{extraMeta.targetEvent}</span>}
-          </div>
-          <h1 class="post-heading">{title}</h1>
-          {description && <p class="post-summary">{description}</p>}
-        </div>
-      </header>
-
-      <!-- 移动端与中小屏可折叠章节目录 -->
-      {mobileHeadings.length > 0 && (
-        <details class="mobile-toc cyber-card xl:hidden" id="mobile-toc-details">
-          <summary>
-            <span class="inline-flex items-center gap-2">
-              <i class="fa-solid fa-bars-staggered text-[var(--accent)]" aria-hidden="true"></i>
-              <span>本文目录（共 {mobileHeadings.length} 节）</span>
-            </span>
-            <i class="fa-solid fa-chevron-down text-xs text-[var(--text-dim)] toc-chevron" aria-hidden="true"></i>
-          </summary>
-          <ul class="flex flex-col gap-1.5 text-xs max-h-64 overflow-y-auto">
-            {mobileHeadings.map(h => (
-              <li class:list={[h.depth === 3 ? 'pl-3.5 text-[11px]' : 'font-semibold']}>
-                <a href={`#${h.slug}`} class="mobile-toc-link block py-1 text-[var(--text-muted)] hover:text-[var(--accent)] no-underline truncate">
-                  {h.text}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <article class="article-prose post-body-surface" id="post-article-body"><slot /></article>
-
-      <footer class="cyber-card p-6 mt-6 flex flex-col gap-4">
-        {tags.length > 0 && (
-          <div class="post-tags">
-            {tags.map(tag => <a href={`/posts?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}
-          </div>
+      <div class="publication">
+        <Fragment set:html={header} />
+        {chapters.length > 0 && (
+          <details class="mobile-toc" id="mobile-toc-details">
+            <summary>本文目录 <span>{chapters.length} 节</span></summary>
+            <ol>
+              {chapters.map(h => (
+                <li class:list={['toc-item', { 'is-sub': h.depth === 3 }]}>
+                  <a href={`#${h.slug}`} class="mobile-toc-link">{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </details>
         )}
-        {series && (
-          <a href={`/posts?series=${encodeURIComponent(series)}`} class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] no-underline hover:underline">
-            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-            <span>连载系列：{series}</span>
-          </a>
+        <article class="article-prose post-body-surface" id="post-article-body" set:html={body} />
+      </div>
+
+      <footer class="post-colophon">
+        {(series || repo || extraMeta?.paperDoi) && (
+          <dl class="post-references">
+            {series && <div><dt>系列</dt><dd><a href={`/posts?series=${encodeURIComponent(series)}`}>{series}</a></dd></div>}
+            {repo && <div><dt>代码</dt><dd><a href={repo} target="_blank" rel="noopener noreferrer">配套代码仓库 ↗</a></dd></div>}
+            {extraMeta?.paperDoi && <div><dt>DOI</dt><dd><code>{extraMeta.paperDoi}</code></dd></div>}
+          </dl>
         )}
-        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs">
-          {repoHref && (
-            <a href={repoHref} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-semibold no-underline transition-colors">
-              <i class="fa-brands fa-github" aria-hidden="true"></i>
-              <span>配套代码仓库</span>
-            </a>
-          )}
-          {extraMeta?.paperDoi && <span class="text-[var(--text-muted)] font-mono">DOI: {extraMeta.paperDoi}</span>}
-          <button type="button" id="btn-copy-post-link" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-semibold cursor-pointer transition-colors">
-            <i class="fa-solid fa-link text-[11px]" aria-hidden="true"></i>
-            <span>复制本文链接</span>
-          </button>
-          <a href="/posts" class="inline-flex items-center gap-1 font-semibold text-[var(--accent)] no-underline hover:underline ml-auto">
-            <span>返回文章列表</span>
-            <i class="fa-solid fa-arrow-right text-[10px]" aria-hidden="true"></i>
-          </a>
+        <div class="post-end-actions">
+          <div class="post-tags">{tags.map(tag => <a href={`/posts?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div>
+          <button type="button" id="btn-copy-post-link" aria-live="polite">复制本文链接</button>
         </div>
       </footer>
-
       {(prevPost || nextPost) && (
-        <nav class="post-adjacent-grid" aria-label="相邻文章导航">
-          {prevPost ? (
-            <a href={`/posts/${prevPost.slug}`} class="post-adjacent-card">
-              <small><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 更新一篇</small>
-              <strong>{prevPost.data.title}</strong>
-            </a>
-          ) : <div class="hidden sm:block"></div>}
-          {nextPost && (
-            <a href={`/posts/${nextPost.slug}`} class="post-adjacent-card is-next">
-              <small>更早一篇 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></small>
-              <strong>{nextPost.data.title}</strong>
-            </a>
-          )}
+        <nav class="post-adjacent" aria-label="相邻文章导航">
+          {prevPost && <a href={`/posts/${prevPost.slug}`}><small>← 更新一篇</small><strong>{prevPost.data.title}</strong></a>}
+          {nextPost && <a href={`/posts/${nextPost.slug}`} class="is-next"><small>更早一篇 →</small><strong>{nextPost.data.title}</strong></a>}
         </nav>
       )}
+      <a href="/posts" class="post-return mobile-return"><span aria-hidden="true">←</span> 全部文章</a>
     </main>
-
-    <TableOfContents headings={headings} />
+    <TableOfContents headings={chapters} />
   </div>
 
-  <!-- 正文图片高清灯箱 -->
   <dialog id="post-image-lightbox" class="image-lightbox" aria-label="图片大图预览">
+    <button type="button" class="lightbox-close" aria-label="关闭图片预览" autofocus>×</button>
     <figure class="lightbox-figure">
-      <img id="lightbox-img" src="" alt="" />
-      <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
+      <img id="lightbox-img" alt="" />
+      <figcaption id="lightbox-caption"></figcaption>
     </figure>
   </dialog>
 </BaseLayout>
 
 <script>
-  const mobileToc = document.getElementById('mobile-toc-details') as HTMLDetailsElement | null;
-  mobileToc?.querySelectorAll('a.mobile-toc-link').forEach(link => {
-    link.addEventListener('click', () => { mobileToc.open = false; });
+  const body = document.querySelector<HTMLElement>('#post-article-body');
+  const chapters = document.querySelector<HTMLDetailsElement>('#mobile-toc-details');
+  chapters?.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('a')) chapters.open = false;
   });
 
-  // 当没有章节目录时，仍同步顶部激光阅读进度细条
-  if (!document.getElementById('desktop-toc-list')) {
-    const syncLaserOnly = () => {
-      const laser = document.getElementById('reading-laser-bar');
-      if (!laser) return;
-      const total = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0;
-      laser.style.width = `${pct}%`;
-    };
-    window.addEventListener('scroll', syncLaserOnly, { passive: true });
-    window.addEventListener('resize', syncLaserOnly);
-    syncLaserOnly();
+  function giveCopyAction(button: HTMLButtonElement, content: () => string) {
+    const initial = button.textContent;
+    const label = button.getAttribute('aria-label');
+    let timer: ReturnType<typeof setTimeout>;
+    button.addEventListener('click', async () => {
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(content());
+        copied = true;
+      } catch {
+        // Clipboard access can be unavailable outside a secure context.
+      }
+      const message = copied ? '已复制' : '复制失败';
+      // Compact feedback must fit beside a heading even in the mobile gutter.
+      if (label) button.setAttribute('aria-label', message);
+      button.textContent = label ? (copied ? '✓' : '!') : message;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = initial;
+        if (label) button.setAttribute('aria-label', label);
+      }, 1800);
+    });
   }
 
-  const articleBody = document.getElementById('post-article-body');
-  articleBody?.querySelectorAll('pre').forEach((pre) => {
-    if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
-    const codeEl = pre.querySelector('code');
-    if (!codeEl) return;
+  function postLink(id = '') {
+    const url = new URL(location.pathname, location.origin);
+    url.hash = id;
+    return url.href;
+  }
+  const copyPost = document.querySelector<HTMLButtonElement>('#btn-copy-post-link');
+  if (copyPost) giveCopyAction(copyPost, () => postLink());
 
-    const langMatch = codeEl.className.match(/language-([a-z0-9_+-]+)/i);
-    const rawLang = langMatch ? langMatch[1] : 'code';
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'code-block-wrapper';
-
-    const header = document.createElement('div');
-    header.className = 'code-block-header';
-
-    const dots = document.createElement('span');
-    dots.className = 'code-block-dots';
-    dots.setAttribute('aria-hidden', 'true');
-    dots.appendChild(document.createElement('i'));
-    dots.appendChild(document.createElement('i'));
-    dots.appendChild(document.createElement('i'));
-
-    const lang = document.createElement('span');
-    lang.className = 'code-block-lang';
-    lang.textContent = rawLang;
-
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'code-copy-btn';
-    copyBtn.textContent = '复制代码';
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(codeEl.textContent || '');
-        copyBtn.textContent = '✓ 已复制';
-        copyBtn.classList.add('is-copied');
-        setTimeout(() => {
-          copyBtn.textContent = '复制代码';
-          copyBtn.classList.remove('is-copied');
-        }, 1800);
-      } catch {
-        copyBtn.textContent = '复制失败';
-      }
-    });
-
-    header.appendChild(dots);
-    header.appendChild(lang);
-    header.appendChild(copyBtn);
-    pre.parentNode?.insertBefore(wrapper, pre);
-    wrapper.appendChild(header);
-    wrapper.appendChild(pre);
+  body?.querySelectorAll<HTMLButtonElement>('[data-code-copy]').forEach(button => {
+    const code = button.closest('.code-block-wrapper')?.querySelector('code');
+    if (code) giveCopyAction(button, () => code.textContent || '');
+  });
+  body?.querySelectorAll<HTMLElement>('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]').forEach(heading => {
+    const button = document.createElement('button');
+    button.className = 'section-anchor';
+    button.type = 'button';
+    button.title = '复制本节链接';
+    button.setAttribute('aria-label', `复制本节链接 · ${heading.textContent}`);
+    button.setAttribute('aria-live', 'polite');
+    button.textContent = '#';
+    heading.insertBefore(button, heading.firstChild);
+    giveCopyAction(button, () => postLink(heading.id));
   });
 
-  const lightbox = document.getElementById('post-image-lightbox') as HTMLDialogElement | null;
-  const lightboxImg = document.getElementById('lightbox-img') as HTMLImageElement | null;
-  const lightboxCaption = document.getElementById('lightbox-caption');
-  if (articleBody && lightbox && lightboxImg) {
-    articleBody.querySelectorAll<HTMLImageElement>('img').forEach(img => {
-      img.addEventListener('click', () => {
-        if (!img.src) return;
-        lightboxImg.src = img.src;
-        lightboxImg.alt = img.alt || '';
-        if (lightboxCaption) lightboxCaption.textContent = img.alt || '';
-        lightbox.showModal();
+  const box = document.querySelector<HTMLDialogElement>('#post-image-lightbox');
+  const large = box?.querySelector<HTMLImageElement>('#lightbox-img');
+  const caption = box?.querySelector<HTMLElement>('#lightbox-caption');
+  if (body && box && large && caption) {
+    body.querySelectorAll('img').forEach((img, index) => {
+      if (img.closest('a, button')) return;
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-haspopup', 'dialog');
+      img.setAttribute('aria-label', `放大查看 · ${img.alt || '图 ' + (index + 1)}`);
+      const open = () => {
+        if (!img.getAttribute('src') || box.open) return;
+        large.src = img.currentSrc || img.src;
+        large.alt = img.alt;
+        caption.textContent = img.alt;
+        box.showModal();
+      };
+      img.addEventListener('click', open);
+      img.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        }
       });
     });
-    lightbox.addEventListener('click', () => lightbox.close());
+    box.addEventListener('click', event => {
+      if (event.target === box || event.target === large || event.target === box.querySelector('button')) box.close();
+    });
+    box.addEventListener('close', () => large.removeAttribute('src'));
   }
-
-  document.getElementById('btn-copy-post-link')?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      (window as any).showToast?.('文章链接已复制', window.location.href, 'fa-solid fa-link');
-    } catch {
-      /* Clipboard unavailable */
-    }
-  });
 </script>

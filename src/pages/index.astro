@@ -1,87 +1,81 @@
 ---
-// index.astro: 博客主页 (移动端优先文章直现，过滤草稿与未来文章)
+// index.astro: HuaOvO Journal 首页（不对称出版刊头 + 局部拓扑图景 + 真实文章直现 + 底部出版索引）
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Sidebar from '../components/layout/Sidebar.astro';
 import PostCard from '../components/post/PostCard.astro';
+import ThreeWaveBg from '../components/common/ThreeWaveBg.astro';
 import { getPublishedPosts } from '../utils/posts';
 import { sortFeedPosts } from '../utils/post-filters';
-import { siteFor } from '../config/site';
 
 const settings = Astro.locals.siteSettings;
-const site = siteFor(settings);
 const sortedPosts = sortFeedPosts(await getPublishedPosts(Astro.locals.services.store));
 const homePosts = sortedPosts.slice(0, settings.home.postsPerPage);
+const leadPost = homePosts.length > 0 && (homePosts[0].data.featured || homePosts[0].data.coverImage) ? homePosts[0] : null;
+const streamPosts = leadPost ? homePosts.slice(1) : homePosts;
+const showTopo = settings.appearance.backgroundEffect === true;
+const showAnnouncement = settings.home.announcementEnabled && Boolean(settings.home.announcement?.trim());
+const hasAside = showTopo || showAnnouncement;
 ---
 <BaseLayout>
-  <div class="flex flex-col lg:flex-row gap-8 items-start">
-
-    <!-- 左侧常驻侧边栏 (移动端后置显示) -->
-    <Sidebar />
-
-    <!-- 右侧主体内容流 (移动端 order-1 优先第一屏呈现) -->
-    <main class="w-full lg:flex-1 flex flex-col gap-6 min-w-0 order-1 lg:order-2">
-
-      <!-- 主页 Hero 引言卡 -->
-      <div class="cyber-card p-6 md:p-8">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--bg-glass)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--accent)] mb-4">
-          <span class="pulse-dot"></span>
-          <span>{site.brand} / {settings.home.eyebrow}</span>
-        </div>
-
-        <h1 class="text-2xl md:text-4xl font-extrabold text-[var(--text-hero)] leading-tight tracking-tight whitespace-pre-line mb-3">{settings.home.title}</h1>
-
-        <p class="text-xs md:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl mb-6">
-          {settings.home.intro}
-        </p>
-
-        <div class="flex flex-wrap items-center gap-3">
-          <a href="/posts" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-bold no-underline shadow-[0_0_22px_var(--accent-glow)] hover:opacity-90 hover:-translate-y-0.5 transition-all">
-            <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+  <main>
+    <header class:list={['journal-masthead', { 'is-solo': !hasAside }]}>
+      <div>
+        {settings.home.eyebrow && <p class="journal-kicker">{settings.home.eyebrow}</p>}
+        <h1 class="journal-title">{settings.home.title}</h1>
+        {settings.home.intro && <p class="journal-intro">{settings.home.intro}</p>}
+        <div class="journal-actions">
+          <a href="/posts" class="journal-btn-primary">
             <span>{settings.home.primaryLabel}</span>
+            <span aria-hidden="true">→</span>
           </a>
-          <a href="/about" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:text-[var(--accent)] text-xs font-bold no-underline hover:border-[var(--accent)] hover:-translate-y-0.5 transition-all">
-            <i class="fa-solid fa-user-astronaut" aria-hidden="true"></i>
+          <a href="/about" class="journal-link-secondary">
             <span>{settings.home.secondaryLabel}</span>
+            <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>
 
-      <!-- 全站播报通告条 -->
-      {settings.home.announcementEnabled && <div class="cyber-card px-4 py-3.5 flex items-start gap-3 text-xs border-l-4 border-l-[var(--accent)]">
-        <i class="fa-solid fa-bullhorn text-[var(--accent)] text-sm flex-shrink-0 mt-0.5" aria-hidden="true"></i>
-        <span class="font-bold text-[var(--text-hero)] flex-shrink-0">{settings.home.announcementTitle}：</span>
-        <span class="text-[var(--text-muted)] whitespace-pre-line min-w-0 flex-grow leading-relaxed">
-          {settings.home.announcement}
-        </span>
-      </div>}
-
-      <!-- 最新发布文章流标题 -->
-      <div class="flex items-center justify-between mt-1 px-1">
-        <div class="flex items-center gap-2 text-sm font-extrabold text-[var(--text-hero)]">
-          <i class="fa-solid fa-fire text-[#ef4444]" aria-hidden="true"></i>
-          <span>{settings.home.feedTitle}</span>
+      {hasAside && (
+        <div class="journal-masthead-aside">
+          {showTopo && <ThreeWaveBg enabled={true} />}
+          {showAnnouncement && (
+            <div class="journal-focus-note">
+              <strong>{settings.home.announcementTitle || '近期聚焦'}</strong>
+              <p>{settings.home.announcement}</p>
+            </div>
+          )}
         </div>
-        <a href="/posts" class="text-xs font-semibold text-[var(--accent)] no-underline hover:underline flex items-center gap-1 group">
-          <span>查看全部博文 ({sortedPosts.length})</span>
-          <i class="fa-solid fa-chevron-right text-[10px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true"></i>
+      )}
+    </header>
+
+    <section class="journal-section" aria-labelledby="home-feed-title">
+      <div class="journal-section-head">
+        <h2 id="home-feed-title">{settings.home.feedTitle}</h2>
+        <a href="/posts" class="journal-section-link">
+          <span>全部博文 ({sortedPosts.length})</span>
+          <span aria-hidden="true">↗</span>
         </a>
       </div>
 
-      <!-- 文章卡片列表 -->
       {homePosts.length > 0 ? (
-        <div class="flex flex-col gap-4">
-          {homePosts.map(post => (
-            <PostCard post={post} />
-          ))}
-        </div>
+        <>
+          {leadPost && <PostCard post={leadPost} featuredHero={true} />}
+          {streamPosts.length > 0 && (
+            <div class="entry-stream">
+              {streamPosts.map((post) => (
+                <PostCard post={post} />
+              ))}
+            </div>
+          )}
+        </>
       ) : (
-        <div class="cyber-card p-10 text-center">
-          <p class="text-sm font-bold text-[var(--text-hero)] mb-1">文章正在筹备中</p>
-          <p class="text-xs text-[var(--text-muted)]">新发布的文章会第一时间呈现在这里。</p>
+        <div class="empty-journal-state">
+          <h2>文章正在筹备中</h2>
+          <p>新发布的文章会第一时间呈现在这里。</p>
         </div>
       )}
+    </section>
 
-    </main>
-
-  </div>
+    <Sidebar posts={sortedPosts} />
+  </main>
 </BaseLayout>

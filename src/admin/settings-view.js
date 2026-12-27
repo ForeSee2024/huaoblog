@@ -196,10 +196,10 @@ export function settingsView(settings, tab, local, image, { direct = false } = {
         }),
       ) +
         `<div class="field" style="margin-top:24px"><label>主题强调色</label><div class="accent-options">${[
-          ["cyberblue", "科技蓝", "#38bdf8"],
-          ["neoncyan", "极客青", "#34d399"],
-          ["violet", "紫罗兰", "#818cf8"],
-          ["lumine", "琥珀金", "#fbbf24"],
+          ["cyberblue", "科技蓝", "var(--swatch-cyberblue)"],
+          ["neoncyan", "冷青", "var(--swatch-neoncyan)"],
+          ["violet", "紫晶", "var(--swatch-violet)"],
+          ["lumine", "琥珀金", "var(--swatch-lumine)"],
         ]
           .map(
             ([value, label, color]) =>
@@ -207,10 +207,10 @@ export function settingsView(settings, tab, local, image, { direct = false } = {
           )
           .join("")}</div></div>` +
         toggle(
-          "动态背景",
+          "首页动态拓扑插图",
           "appearance.backgroundEffect",
           settings.appearance.backgroundEffect,
-          "启用前台的拓扑波浪背景。减少动态效果的访客会自动停用动画。",
+          "在首页刊头右侧启用局部可交互拓扑图景。移动端与减少动态效果的访客会自动显示静态线稿。",
         ),
     );
   } else if (tab === "about") {

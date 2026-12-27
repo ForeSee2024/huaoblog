@@ -1,143 +1,160 @@
-/* ==========================================================================
-   全局设计系统令牌 (极客深空黑 + 清透镜面浅色 + 四色动态强调矩阵)
-   ========================================================================== */
+/* HuaOvO Journal / Studio. Surface, ink and swatch definitions live on html. */
 :root {
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-serif: 'Cinzel', 'Noto Sans SC', serif;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-smooth: border-color 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 0.26s ease;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-editorial: "Newsreader", "Songti SC", "Source Han Serif SC", "Noto Serif SC", "STSong", serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --fs-display: clamp(2rem, 4.2vw, 3.75rem);
+  --fs-title: clamp(1.8rem, 3.3vw, 2.875rem);
+  --fs-entry: clamp(1.2rem, 1.7vw, 1.55rem);
+  --fs-body: clamp(1rem, 1.2vw, 1.125rem);
+  --fs-ui: .875rem;
+  --fs-meta: .8125rem;
+  --fs-caption: .75rem;
+  --fs-code: .875rem;
+  --leading-heading: 1.3;
+  --leading-body: 1.9;
+  --leading-ui: 1.55;
+
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  --page-max: 75rem;
+  --reading-stage: 50rem;
+  --reading-measure: 42em;
+  --reading-wide: 92rem;
+
+  --ease-standard: cubic-bezier(.2, .65, .3, 1);
+  --ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-surface: 240ms;
+  --motion-theme: 280ms;
 }
 
-/* [DARK MODE] 深色模式 - 极客冷峻深空黑、次表面微晶高光与电光霓虹 */
 :root, html[data-theme="dark"] {
-  --bg-base: #060911;
-  --bg-surface: #0c111d;
-  --bg-surface-elevated: #131a2b;
-  --bg-card: rgba(12, 17, 29, 0.78);
-  --bg-card-solid: #0d1320;
-  --bg-glass: rgba(255, 255, 255, 0.045);
-  --bg-input: rgba(8, 12, 20, 0.88);
-
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-card: rgba(255, 255, 255, 0.105);
-  --border-top-highlight: color-mix(in srgb, var(--accent) 38%, rgba(255, 255, 255, 0.14));
-
-  --text-hero: #f8fafc;
-  --text-main: #e2e8f0;
-  --text-muted: #94a3b8;
-  --text-dim: #7c8da5;
-
-  --shadow-ambient: 0 24px 54px -12px rgba(0, 0, 0, 0.82);
-  --shadow-card:
-    0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
-    0 16px 38px -10px rgba(0, 0, 0, 0.62),
-    0 0 1px 1px rgba(255, 255, 255, 0.05);
-  --shadow-glow: 0 10px 34px -6px var(--accent-glow);
-
-  --code-bg: #080b13;
-  --code-header: #0e1422;
-  --grid-line: color-mix(in srgb, var(--accent) 5%, transparent);
-  --aurora-opacity: 0.22;
-  --three-bg-opacity: 0.82;
+  color-scheme: dark;
+  --bg-base: #101213;
+  --bg-surface: #16191B;
+  --bg-surface-elevated: #202427;
+  --bg-inset: #0D0F10;
+  --text-hero: #F2F3EF;
+  --text-main: #DFE3E0;
+  --text-muted: #A3ACA8;
+  --text-dim: #99A09D;
+  --border-subtle: #303538;
+  --border-strong: #474D50;
+  --border-control: #747E7B;
+  --code-bg: #0D1012;
+  --code-header: #171B1D;
+  --swatch-cyberblue: #84B7FF;
+  --swatch-neoncyan: #65D5C5;
+  --swatch-violet: #BCA2F4;
+  --swatch-lumine: #EDC371;
+  --status-ok: #7BD7AC;
+  --status-warn: #F0C780;
+  --status-danger: #FF9DA8;
+  --accent-contrast: #101213;
+  --tint-strength: 13%;
+  --shadow-popover: 0 4px 8px rgb(0 0 0 / .22), 0 14px 40px rgb(0 0 0 / .3);
+  --shadow-modal: 0 24px 88px rgb(0 0 0 / .55);
 }
-
-/* [LIGHT MODE] 浅色模式 - 纯白镜面反光、漫反射云感阴影与清透色阶 */
 html[data-theme="light"] {
-  --bg-base: #f2f6fc;
-  --bg-surface: #ffffff;
-  --bg-surface-elevated: #f8fafd;
-  --bg-card: rgba(255, 255, 255, 0.88);
-  --bg-card-solid: #ffffff;
-  --bg-glass: rgba(15, 23, 42, 0.035);
-  --bg-input: rgba(241, 245, 249, 0.92);
-
-  --border-subtle: rgba(15, 23, 42, 0.075);
-  --border-card: rgba(15, 23, 42, 0.1);
-  --border-top-highlight: rgba(255, 255, 255, 0.96);
-
-  --text-hero: #09111f;
-  --text-main: #1e293b;
-  --text-muted: #475569;
-  --text-dim: #64748b;
-
-  --shadow-ambient: 0 20px 45px -12px rgba(15, 23, 42, 0.1);
-  --shadow-card:
-    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
-    0 12px 30px -8px rgba(15, 23, 42, 0.075),
-    0 2px 6px -1px rgba(15, 23, 42, 0.04);
-  --shadow-glow: 0 10px 28px -6px var(--accent-glow);
-
-  --code-bg: #0d121d;
-  --code-header: #151d2e;
-  --grid-line: color-mix(in srgb, var(--accent) 7%, transparent);
-  --aurora-opacity: 0.15;
-  --three-bg-opacity: 0.92;
+  color-scheme: light;
+  --bg-base: #F8F8F5;
+  --bg-surface: #FCFCFA;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-inset: #EEEFEA;
+  --text-hero: #161918;
+  --text-main: #262B2A;
+  --text-muted: #56605C;
+  --text-dim: #5E6662;
+  --border-subtle: #DADDD8;
+  --border-strong: #BDC3BD;
+  --border-control: #79817C;
+  --code-bg: #191D20;
+  --code-header: #22272A;
+  --swatch-cyberblue: #1D519D;
+  --swatch-neoncyan: #006F68;
+  --swatch-violet: #6744A5;
+  --swatch-lumine: #885909;
+  --status-ok: #146247;
+  --status-warn: #825314;
+  --status-danger: #AB3143;
+  --accent-contrast: #FFFFFF;
+  --tint-strength: 8%;
+  --shadow-popover: 0 2px 4px rgb(22 25 24 / .04), 0 10px 32px rgb(22 25 24 / .1);
+  --shadow-modal: 0 24px 80px rgb(22 25 24 / .18);
 }
 
-/* 主题强调色系统：默认 Cyber Blue (科技蓝) */
-:root, html[data-accent="cyberblue"] {
-  --accent: #0284c7;
-  --accent-soft: rgba(2, 132, 199, 0.13);
-  --accent-glow: rgba(14, 165, 233, 0.34);
-  --accent-contrast: #ffffff;
-  --three-color: 0x0284c7;
-}
-html[data-theme="dark"][data-accent="cyberblue"] {
-  --accent: #38bdf8;
-  --accent-soft: rgba(56, 189, 248, 0.15);
-  --accent-glow: rgba(56, 189, 248, 0.42);
-  --accent-contrast: #03121c;
-  --three-color: 0x38bdf8;
+:root, html[data-accent="cyberblue"] { --accent: var(--swatch-cyberblue); }
+html[data-accent="neoncyan"] { --accent: var(--swatch-neoncyan); }
+html[data-accent="violet"] { --accent: var(--swatch-violet); }
+html[data-accent="lumine"] { --accent: var(--swatch-lumine); }
+
+:root {
+  --accent-soft: color-mix(in srgb, var(--accent) var(--tint-strength), transparent);
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, var(--text-hero));
+  --status-ok-soft: color-mix(in srgb, var(--status-ok) var(--tint-strength), transparent);
+  --status-warn-soft: color-mix(in srgb, var(--status-warn) var(--tint-strength), transparent);
+  --status-danger-soft: color-mix(in srgb, var(--status-danger) var(--tint-strength), transparent);
+  --bg-hover: color-mix(in srgb, var(--text-main) 5%, transparent);
+  --bg-selected: var(--accent-soft);
+  --focus-ring: 2px solid var(--accent);
+  --scrim: rgb(8 10 11 / .78);
+
+  /* Both themes print code on graphite. */
+  --code-text: #E5EAE7;
+  --code-muted: #ADB8BD;
+  --code-keyword: #CDB7F6;
+  --code-string: #A4DBC7;
+  --code-number: #9FCAFF;
+  --code-title: #F0CD8B;
+
+  /* Migration aliases. Zero-length shadows are safe inside a shadow list. */
+  --font-serif: var(--font-editorial);
+  --ease-out-expo: var(--ease-enter);
+  --transition-smooth: color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard);
+  --bg-card: var(--bg-surface);
+  --bg-card-solid: var(--bg-surface);
+  --bg-glass: var(--bg-hover);
+  --bg-input: var(--bg-inset);
+  --border-card: var(--border-subtle);
+  --border-top-highlight: var(--border-subtle);
+  --shadow-card: 0 0 transparent;
+  --shadow-ambient: var(--shadow-modal);
+  --shadow-glow: 0 0 transparent;
+  --accent-glow: transparent;
+  --grid-line: transparent;
+  --aurora-opacity: 0;
+  --three-bg-opacity: 1;
+  --three-color: var(--accent);
 }
 
-/* Neon Cyan (极客青) */
-html[data-accent="neoncyan"] {
-  --accent: #059669;
-  --accent-soft: rgba(5, 150, 105, 0.13);
-  --accent-glow: rgba(16, 185, 129, 0.34);
-  --accent-contrast: #ffffff;
-  --three-color: 0x059669;
-}
-html[data-theme="dark"][data-accent="neoncyan"] {
-  --accent: #34d399;
-  --accent-soft: rgba(52, 211, 153, 0.15);
-  --accent-glow: rgba(52, 211, 153, 0.42);
-  --accent-contrast: #021a12;
-  --three-color: 0x34d399;
-}
-
-/* Electric Violet (紫罗兰) */
-html[data-accent="violet"] {
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.13);
-  --accent-glow: rgba(99, 102, 241, 0.34);
-  --accent-contrast: #ffffff;
-  --three-color: 0x6366f1;
-}
-html[data-theme="dark"][data-accent="violet"] {
-  --accent: #818cf8;
-  --accent-soft: rgba(129, 140, 248, 0.15);
-  --accent-glow: rgba(129, 140, 248, 0.42);
-  --accent-contrast: #0b0d1e;
-  --three-color: 0x818cf8;
-}
-
-/* Lumine Gold (琥珀金) */
-html[data-accent="lumine"] {
-  --accent: #d97706;
-  --accent-soft: rgba(217, 119, 6, 0.13);
-  --accent-glow: rgba(245, 158, 11, 0.34);
-  --accent-contrast: #ffffff;
-  --three-color: 0xd97706;
-}
-html[data-theme="dark"][data-accent="lumine"] {
-  --accent: #fbbf24;
-  --accent-soft: rgba(251, 191, 36, 0.15);
-  --accent-glow: rgba(251, 191, 36, 0.42);
-  --accent-contrast: #1f1402;
-  --three-color: 0xfbbf24;
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-surface: 0ms;
+    --motion-theme: 0ms;
+  }
 }

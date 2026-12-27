@@ -36,263 +36,271 @@ export function filterAndSortAnalyticsPosts(posts = [], { search = '', origin = 
     completionRate: (a, b) => (b.completionRate - a.completionRate) || (b.completedReads - a.completedReads) || (b.totalVisitors - a.totalVisitors),
     avgReadSeconds: (a, b) => (b.avgReadSeconds - a.avgReadSeconds) || (b.totalViews - a.totalViews),
   };
-  return filtered.sort(sorters[sort] || sorters.totalViews);
+  return filtered.sort(Object.hasOwn(sorters, sort) ? sorters[sort] : sorters.totalViews);
+}
+
+// Match the server's lifetime denominator, but only for the requested dates.
+// One visitor can read several articles on a day. Site UV is not this divisor.
+export function getRangeCompletionRate(report) {
+  let visitors = 0;
+  let completed = 0;
+  for (const post of report?.posts || []) {
+    const { rangeVisitors: count, rangeCompletedReads: reads } = post;
+    if (!Number.isFinite(count) || count < 0 || !Number.isFinite(reads) || reads < 0) return null;
+    visitors += count;
+    completed += reads;
+  }
+  return visitors ? Math.min(1, completed / visitors) : null;
+}
+
+const count = value => Number.isFinite(value) && value >= 0 ? value.toLocaleString('zh-CN') : '—';
+const rateText = rate => Number.isFinite(rate) ? formatPercent(rate) : '—';
+const amount = value => Number.isFinite(value) && value > 0 ? value : 0;
+const ratio = value => Math.min(1, amount(value));
+const round = value => Number(value.toFixed(5));
+
+function dayValues(item, spoken = false) {
+  const duration = formatDuration(item.avgReadSeconds);
+  return [
+    `浏览${spoken ? ' PV' : ''} ${count(item.views)} 次`,
+    `访客${spoken ? ' UV' : ''} ${count(item.visitors)} 人`,
+    `完读 ${count(item.completedReads)} 次`,
+    spoken && duration === '—' ? '暂无平均停留数据' : `平均停留 ${duration}`,
+  ];
 }
 
 export function analyticsDaySummary(item) {
   if (!item) return '';
-  return `<strong>${e(item.day)}</strong><span>浏览 ${item.views} 次 · 访客 ${item.visitors} 人 · 完读 ${item.completedReads} 人 · 均时 ${e(formatDuration(item.avgReadSeconds))}</span>`;
+  return `<strong>${e(item.day)}</strong>${dayValues(item).map(value => `<span>${e(value)}</span>`).join('')}`;
 }
 
-function dailyChart(daily = [], rangeDays = 30, selectedDay = '') {
-  if (!daily.length) return '';
-  const peak = Math.max(1, ...daily.map(item => Number(item.views || 0)));
-  const active = daily.find(item => item.day === selectedDay) || daily.at(-1);
-  const firstDay = daily[0]?.day || '';
-  const midDay = daily[Math.floor(daily.length / 2)]?.day || '';
-  const lastDay = daily.at(-1)?.day || '';
-  const dense = daily.length > 45;
-
-  const bars = daily.map(item => {
-    const pvHeight = item.views > 0 ? Math.max(6, Math.round((item.views / peak) * 100)) : 2;
-    const uvHeight = item.visitors > 0 ? Math.max(4, Math.round((item.visitors / peak) * 100)) : 0;
-    const isCurrent = item.day === active?.day;
-    const label = `${item.day}：浏览 ${item.views} 次，访客 ${item.visitors} 人，读完 ${item.completedReads} 人，平均停留 ${formatDuration(item.avgReadSeconds)}`;
-    return `<button type="button" class="analytics-bar-col ${isCurrent ? 'active' : ''}" data-action="analytics-day" data-day="${e(item.day)}" aria-label="${e(label)}" title="${e(label)}"><span class="analytics-bar-track"><span class="analytics-bar-pv" style="height:${pvHeight}%">${uvHeight ? `<span class="analytics-bar-uv" style="height:${Math.min(100, Math.round((uvHeight / pvHeight) * 100))}%"></span>` : ''}</span></span></button>`;
+function dailyChart(daily = [], selectedDay = '') {
+  if (!daily.length) return '<p class="analytics-note">所选时段暂无逐日数据。</p>';
+  const n = daily.length;
+  const selected = daily.findIndex(item => item.day === selectedDay);
+  const current = selected < 0 ? n - 1 : selected;
+  const traffic = Math.max(...daily.map(item => Math.max(amount(item.views), amount(item.visitors))));
+  const seconds = Math.max(...daily.map(item => amount(item.avgReadSeconds)));
+  // One coordinate system for both tracks. Only the Y scale changes.
+  const x = i => i * 10 + 5;
+  const height = (value, peak) => peak ? round(amount(value) / peak * 100) : 0;
+  const pv = daily.map((item, i) => {
+    const h = height(item.views, traffic);
+    return `<rect class="analytics-pv" x="${x(i) - 3.5}" y="${round(100 - h)}" width="7" height="${h}"/>`;
   }).join('');
-
-  // 计算独立访客（UV）平滑折线叠加层，增强跨日趋势视觉层次
-  const stepX = daily.length > 1 ? 1000 / daily.length : 1000;
-  const uvPoints = daily.map((item, idx) => {
-    const x = Math.round((idx + 0.5) * stepX * 10) / 10;
-    const ratio = item.visitors > 0 ? Math.min(1, item.visitors / peak) : 0;
-    const y = Math.round((176 - ratio * 160) * 10) / 10;
-    return `${x},${y}`;
-  }).join(' ');
-  const midTick = Math.round(peak / 2);
-
-  return `<div class="analytics-chart-wrap">
-    <div class="analytics-chart-head">
-      <div class="analytics-legend">
-        <span><i class="legend-dot pv" aria-hidden="true"></i>浏览量 (PV)</span>
-        <span><i class="legend-dot uv" aria-hidden="true"></i>独立访客 (UV)</span>
-      </div>
-      <div class="analytics-day-inspector" id="analytics-day-detail">
-        ${analyticsDaySummary(active)}
-      </div>
+  const uvY = item => round(100 - height(item.visitors, traffic));
+  const uv = n === 1 ? `3,${uvY(daily[0])} 7,${uvY(daily[0])}`
+    : daily.map((item, i) => `${x(i)},${uvY(item)}`).join(' ');
+  const duration = daily.map((item, i) => {
+    const h = height(item.avgReadSeconds, seconds);
+    return `<rect class="analytics-duration" x="${x(i) - 2}" y="${round(100 - h)}" width="4" height="${h}"/>`;
+  }).join('');
+  function track(key, peak, marks) {
+    return `<div class="analytics-track" data-analytics-track="${key}" aria-hidden="true">
+      <span class="analytics-y-max">${peak || ''}</span><span class="analytics-y-min">0</span>
+      <svg class="analytics-trend-svg" viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none">${marks}</svg>
+    </div>`;
+  }
+  const points = daily.map((item, i) => {
+    const label = [item.day, ...dayValues(item, true)].join('，');
+    return `<button type="button" data-action="analytics-day" data-day="${e(item.day)}" aria-label="${e(label)}"
+      aria-pressed="${i === selected}" tabindex="${i === current ? 0 : -1}"></button>`;
+  }).join('');
+  const ticks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])].map(i =>
+    `<time datetime="${e(daily[i].day)}" style="left:${round((i + .5) / n * 100)}%">${e(daily[i].day.slice(5))}</time>`).join('');
+  return `<div class="analytics-trend" data-analytics-trend>
+    <div class="analytics-legend">
+      <span>浏览 PV</span><span>访客 UV</span><span>平均停留（秒）</span>
+      <small data-analytics-pin>${selected < 0 ? '点击固定日期' : '已固定 · 再次点击解除'}</small>
     </div>
-    <div class="analytics-chart-stage">
-      <div class="analytics-gridlines" aria-hidden="true">
-        <span><small>${peak}</small></span>
-        <span><small>${midTick}</small></span>
-        <span><small>0</small></span>
-      </div>
-      <svg class="analytics-trend-svg" viewBox="0 0 1000 184" preserveAspectRatio="none" aria-hidden="true">
-        ${daily.length > 1 ? `<polyline points="${uvPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="0.72" />` : ''}
-      </svg>
-      <div class="analytics-bars ${dense ? 'dense' : ''}" role="group" aria-label="近 ${rangeDays} 天每日访问趋势">${bars}</div>
+    <div class="analytics-readout">
+      <button type="button" data-analytics-step="-1" aria-label="前一天" ${current === 0 ? 'disabled' : ''}>←</button>
+      <div class="analytics-day-detail" id="analytics-day-detail" aria-live="polite" aria-atomic="true">${analyticsDaySummary(daily[current])}</div>
+      <button type="button" data-analytics-step="1" aria-label="后一天" ${current === n - 1 ? 'disabled' : ''}>→</button>
     </div>
-    <div class="analytics-axis"><span>${e(firstDay)}</span>${rangeDays > 7 ? `<span>${e(midDay)}</span>` : ''}<span>${e(lastDay)}</span></div>
+    <div class="analytics-plot" data-analytics-plot style="--days:${n};--cursor:${round((current + .5) / n * 100)}%">
+      ${track('traffic', traffic, pv + (traffic ? `<polyline class="analytics-uv" vector-effect="non-scaling-stroke" points="${uv}"/>` : ''))}
+      ${track('duration', seconds, duration)}
+      <span data-analytics-cursor aria-hidden="true"><svg viewBox="0 0 12 8" width="12" height="8"><path d="M1 1 6 6 11 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span>
+      <div class="analytics-targets" role="group" aria-label="按日查看，左右方向键切换，Home 和 End 到首尾，Esc 取消固定">${points}</div>
+      <div class="analytics-axis" aria-hidden="true">${ticks}</div>
+    </div>
   </div>`;
+}
+
+function hourlyChart(hourly = []) {
+  const byHour = new Map(hourly.map(item => [Number(item.hour), item]));
+  const hours = Array.from({ length: 24 }, (_, i) => ({
+    hour: String(i).padStart(2, '0'), views: amount(byHour.get(i)?.views), visitors: amount(byHour.get(i)?.visitors),
+  }));
+  const peak = Math.max(...hours.map(item => item.views));
+  return `<div class="analytics-hours">
+    <h3>24 小时活跃时段分布 <small>北京时间 · 按浏览量着色</small></h3>
+    <div class="analytics-heat" aria-hidden="true">${hours.map(item => {
+      const intensity = peak ? round(item.views / peak * 100) : 0;
+      return `<span style="--heat:${intensity}%" title="${item.hour} 时 · ${item.views} 次浏览 · ${item.visitors} 人次"><i></i>${item.hour}</span>`;
+    }).join('')}</div>
+    <details><summary>${peak ? `高峰 ${hours.filter(item => item.views === peak).map(item => item.hour).join('、')} 时 · ${count(peak)} 次浏览` : '暂无时段记录'} · 查看逐时数据</summary>
+      <ul>${hours.map(item => `<li>${item.hour} 时　${count(item.views)} 次 / ${count(item.visitors)} 人次</li>`).join('')}</ul>
+    </details>
+  </div>`;
+}
+
+function dimensions(dims) {
+  return `<div class="analytics-dimensions">${[
+    ['来源域名', 'referrers'], ['地区', 'countries'], ['设备', 'devices'],
+    ['操作系统', 'os'], ['浏览器', 'browsers'],
+  ].map(([label, key]) => `<div data-dimension="${key}"><h3>${label}</h3>
+    ${dims[key]?.length ? `<ol>${dims[key].map(item => `<li>
+      <span>${e(item.label)}</span><b>${rateText(item.ratio)}</b>
+      <small>${count(item.visitors)} 人次 · ${count(item.views)} 次浏览</small>
+      <i aria-hidden="true" style="width:${round(100 * ratio(item.ratio))}%"></i>
+    </li>`).join('')}</ol>` : '<p class="analytics-note">暂无记录</p>'}
+  </div>`).join('')}</div>`;
+}
+
+function meter(rate) {
+  if (!Number.isFinite(rate)) return '—';
+  return `<span class="analytics-meter" aria-hidden="true"><i style="width:${round(ratio(rate) * 100)}%"></i></span>${formatPercent(rate)}`;
+}
+
+function originComparison(items = []) {
+  return `<section class="analytics-section">
+    <h2>不同创作形式阅读表现</h2>
+    <p class="analytics-note">仅统计当前已发表文章的累计数据。逐篇汇总访客，同一读者阅读多篇会分别计入。</p>
+    <div class="analytics-origins">${items.map(item => `<div>
+      <h3>${originBadge({ origin: item.key })} <small>${count(item.postsCount)} 篇</small></h3>
+      <dl><div><dt>累计浏览</dt><dd>${count(item.totalViews)}</dd></div>
+      <div><dt>访客人次</dt><dd>${count(item.totalVisitors)}</dd></div>
+      <div><dt>平均停留</dt><dd>${formatDuration(item.avgReadSeconds)}</dd></div>
+      <div><dt>完读率</dt><dd>${meter(item.totalVisitors ? item.completionRate : null)}</dd></div></dl>
+    </div>`).join('') || '<p class="analytics-note">暂无创作形式数据。</p>'}</div>
+  </section>`;
+}
+
+function periodCells(views, visitors, seconds, reads, rate) {
+  return `<td>${count(views)}<small>${count(visitors)} 人次</small></td>
+    <td>${formatDuration(seconds)}<small>${count(reads)} 次完读</small></td>
+    <td>${meter(visitors ? rate : null)}</td>`;
 }
 
 export function analyticsPostRows(posts = [], options = {}) {
   const ordered = filterAndSortAnalyticsPosts(posts, options);
-  if (!ordered.length) {
-    return empty('没有匹配的文章记录', '调整搜索关键词，或等待前台产生阅读数据。', '', '', 'chart');
-  }
-  return `<div class="analytics-table-head"><span>#</span><span>文章</span><span>近期 (PV / UV)</span><span>累计 (PV / UV)</span><span>平均阅读</span><span>读完率</span></div>${ordered.map((post, index) => {
-    const rank = String(index + 1).padStart(2, '0');
-    const titleNode = post.status === 'published'
-      ? `<button type="button" class="table-title" data-action="edit-post" data-slug="${e(post.slug)}" data-status="published">${e(post.title)}</button>`
-      : `<span class="analytics-static-title">${e(post.title)}</span>`;
-    const stateTag = post.status === 'published'
-      ? ''
-      : post.status === 'archived'
-        ? '<span class="badge draft">已进回收站</span>'
-        : '<span class="badge pending">已清除</span>';
-    const originTag = post.origin ? originBadge(post) : '';
-    const pct = Math.round((Number(post.completionRate) || 0) * 100);
-    return `<div class="analytics-table-row">
-      <span class="analytics-rank">${rank}</span>
-      <div class="analytics-post-cell">${titleNode}<div class="analytics-post-meta"><span>${e(post.category || '未分类')}</span>${post.pubDate ? `<span>${e(String(post.pubDate).slice(0, 10))}</span>` : ''}${originTag}${stateTag}</div></div>
-      <div class="analytics-num-cell"><strong>${post.rangeViews}</strong><small>${post.rangeVisitors} 人</small></div>
-      <div class="analytics-num-cell"><strong>${post.totalViews}</strong><small>${post.totalVisitors} 人</small></div>
-      <div class="analytics-num-cell"><strong>${e(formatDuration(post.avgReadSeconds))}</strong><small>${post.completedReads} 人读完</small></div>
-      <div class="analytics-rate-cell"><div class="completion-track" aria-hidden="true"><span style="width:${pct}%"></span></div><span>${pct}%</span></div>
-    </div>`;
-  }).join('')}`;
+  if (!ordered.length) return empty('没有匹配的文章记录', '调整筛选条件，或等待文章产生阅读数据。', '', '', 'chart');
+  const cols = '<th scope="col">浏览 / 访客</th><th scope="col">停留 / 完读</th><th scope="col">完读率</th>';
+  return `<table aria-label="文章近期和累计阅读明细">
+    <colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup>
+    <thead><tr><th scope="col" rowspan="2">文章 · ${ordered.length} 篇</th>
+      <th scope="colgroup" colspan="3">近期</th><th scope="colgroup" colspan="3">累计</th></tr>
+      <tr>${cols}${cols}</tr></thead>
+    <tbody>${ordered.map(post => {
+      const title = post.status === 'published'
+        ? `<button type="button" data-action="edit-post" data-slug="${e(post.slug)}" data-status="published">${e(post.title)}</button>`
+        : e(post.title);
+      const state = post.status === 'published' ? '' : post.status === 'archived' ? '已进回收站' : '已清除';
+      return `<tr><th scope="row">${title}<small>${e(post.category || '未分类')} ${e(String(post.pubDate || '').slice(0, 10))}
+        ${post.origin ? originBadge(post) : ''} ${state}</small></th>
+        ${periodCells(post.rangeViews, post.rangeVisitors, post.rangeAvgReadSeconds, post.rangeCompletedReads, post.rangeCompletionRate)}
+        ${periodCells(post.totalViews, post.totalVisitors, post.avgReadSeconds, post.completedReads, post.completionRate)}
+      </tr>`;
+    }).join('')}</tbody></table>`;
 }
 
-function hourlyChart(hourly = []) {
-  if (!hourly.length) return '';
-  const peak = Math.max(1, ...hourly.map(item => Number(item.views || 0)));
-  const totalViews = hourly.reduce((sum, item) => sum + Number(item.views || 0), 0);
-  const best = hourly.reduce((top, cur) => (Number(cur.views || 0) > Number(top.views || 0) ? cur : top), hourly[0]);
-  const cols = hourly.map(item => {
-    const height = item.views > 0 ? Math.max(8, Math.round((item.views / peak) * 100)) : 3;
-    const isPeak = totalViews > 0 && item.hour === best.hour;
-    const title = `${item.hour}:00 - ${item.hour}:59：浏览 ${item.views} 次 · 访客 ${item.visitors} 人`;
-    return `<div class="analytics-hour-col ${isPeak ? 'is-peak' : ''}" title="${e(title)}"><span class="analytics-hour-track"><span class="analytics-hour-bar" style="height:${height}%"></span></span><small>${Number(item.hour) % 4 === 0 ? e(item.hour) : ''}</small></div>`;
-  }).join('');
-  return `<div class="analytics-hourly-card">
-    <div class="analytics-subhead"><strong>24 小时活跃时段分布（北京时间）</strong><small>${totalViews > 0 ? `峰值时段 ${e(best.hour)}:00（${best.views} 次浏览）` : '等待积累时段数据'}</small></div>
-    <div class="analytics-hourly-bars" role="img" aria-label="24 小时访问分布">${cols}</div>
+function guard(ignored) {
+  return `<div class="analytics-guard">
+    <strong>${icon(ignored ? 'shieldCheck' : 'shieldOff')}${ignored ? '本设备已排除统计' : '本设备未开启免统计'}</strong>
+    ${button(ignored ? '恢复计入本机' : '开启本机免统计', 'toggle-analytics-ignore', '', 'secondary')}
+    ${button('复制他机免统计链接', 'copy-notrack-link', 'link', 'quiet')}
+    <details><summary>访客识别与防误判规则</summary>
+      <p>优先使用第一方访客标识。单日地区与设备画像按首次有效记录归属。缺少标识时，服务端在 45 分钟内尝试归并环境特征相符的访问。</p>
+      <p>同一目标的浏览计数有 30 分钟冷却期，单篇每日有效停留最多 30 分钟。免统计仅对已设置的浏览器生效，清除 Cookie 后需重新确认。</p>
+    </details>
   </div>`;
 }
 
-function dimensionCard(title, subtitle, items = [], glyph = 'compass', emptyText = '暂无记录，积累访问后自动呈现。') {
-  const body = items.length
-    ? `<ul class="analytics-dim-list">${items.slice(0, 6).map(item => {
-        const pct = Math.max(2, Math.round((Number(item.ratio) || 0) * 100));
-        const primaryCount = item.visitors > 0 ? `${item.visitors} 访客` : `${item.views} 次`;
-        return `<li class="analytics-dim-row">
-          <div class="analytics-dim-top"><span class="analytics-dim-label">${e(item.label)}</span><span class="analytics-dim-val"><b>${e(primaryCount)}</b> · ${item.views} 次 (${Math.round((Number(item.ratio) || 0) * 100)}%)</span></div>
-          <div class="analytics-dim-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-        </li>`;
-      }).join('')}</ul>`
-    : `<p class="field-hint">${e(emptyText)}</p>`;
-  return `<div class="analytics-dim-card"><div class="analytics-subhead"><div class="analytics-subhead-title"><span class="dim-card-icon">${icon(glyph)}</span><strong>${e(title)}</strong></div><small>${e(subtitle)}</small></div>${body}</div>`;
+function metrics(report, days) {
+  const s = report.summary || {};
+  const known = amount(s.newVisitors) + amount(s.returningVisitors);
+  const data = [
+    ['今日浏览 (PV)', count(s.todayViews), `今日访客 ${count(s.todayVisitors)} 人`],
+    [`近 ${days} 天浏览`, count(s.rangeViews), `访客 ${count(s.rangeVisitors)} 人·天`],
+    [`近 ${days} 天文章完读率`, rateText(getRangeCompletionRate(report)), '按文章访客人次加权'],
+    ['全站累计浏览', count(s.totalViews), `访客 ${count(s.totalVisitors)} 人·天`],
+  ];
+  return `<dl class="analytics-metrics">${data.map(([label, value, hint]) =>
+    `<div><dt>${label}</dt><dd>${value}<small>${hint}</small></dd></div>`).join('')}</dl>
+    <p class="analytics-note">累计文章阅读　平均停留 ${formatDuration(s.avgReadSeconds)} · 完读 ${count(s.totalCompletedReads)} 次 · 完读率 ${rateText(s.postVisitors === 0 ? null : s.completionRate)}</p>
+    ${known ? `<p class="analytics-note">近 ${days} 天　新访 ${count(s.newVisitors)} · 回访 ${count(s.returningVisitors)} · 已识别访客中回访占 ${rateText(s.returnRate)}</p>` : ''}`;
 }
 
-function originComparisonSection(originBreakdown = []) {
-  if (!originBreakdown.length) return '';
-  const totalViewsAll = originBreakdown.reduce((sum, item) => sum + Number(item.totalViews || 0), 0);
-  const humanShare = totalViewsAll > 0
-    ? Math.round((Number(originBreakdown.find(i => i.key === 'human')?.totalViews || 0) / totalViewsAll) * 100)
-    : 0;
-  const shareBar = totalViewsAll > 0
-    ? `<div class="analytics-origin-share"><div class="analytics-origin-share-head"><span>浏览份额分布</span><span>手写 ${humanShare}% · 整理 ${100 - humanShare}%</span></div><div class="analytics-origin-share-track" aria-hidden="true"><span class="is-human" style="width:${humanShare}%"></span><span class="is-ai" style="width:${100 - humanShare}%"></span></div></div>`
-    : '';
-  return `<section class="settings-section">
-    <div class="section-heading"><h2>不同创作形式阅读表现</h2><p>对比「手写」与「整理」两类文章的累计阅读热度与完读表现。</p></div>
-    ${shareBar}
-    <div class="analytics-origin-grid">${originBreakdown.map(item => {
-      const pct = Math.round((Number(item.completionRate) || 0) * 100);
-      return `<div class="analytics-origin-card">
-        <div class="analytics-origin-head">${originBadge({ origin: item.key })}<strong>${e(item.label)}</strong><small>${item.postsCount} 篇已发表</small></div>
-        <div class="analytics-origin-metrics">
-          <div><span>累计浏览</span><b>${item.totalViews}</b></div>
-          <div><span>独立访客</span><b>${item.totalVisitors}</b></div>
-          <div><span>平均停留</span><b>${e(formatDuration(item.avgReadSeconds))}</b></div>
-          <div><span>平均完读率</span><b>${pct}%</b></div>
-        </div>
-      </div>`;
-    }).join('')}</div>
+function postDetails(posts, days, state) {
+  const choices = (list, value) => list.map(([key, label]) =>
+    `<option value="${key}"${value === key ? ' selected' : ''}>${label}</option>`).join('');
+  return `<section class="analytics-section">
+    <h2>文章阅读明细</h2>
+    <p class="analytics-note">近期指近 ${days} 天。访客按文章逐日去重，完读率为完读次数除以访客人次。缺少样本显示「—」。</p>
+    <div class="analytics-filters">
+      <input type="search" id="analytics-post-search" aria-label="筛选文章阅读统计" value="${e(state.search || '')}" placeholder="搜索文章标题、路径或分类" />
+      <select id="analytics-post-origin" aria-label="文章创作形式筛选">${choices([
+        ['', '全部形式'], ['human', '手写'], ['ai', '整理'],
+      ], state.origin)}</select>
+      <select id="analytics-post-sort" aria-label="文章统计排序">${choices([
+        ['totalViews', '累计浏览量'], ['rangeViews', '近期浏览量'],
+        ['completionRate', '累计完读率'], ['avgReadSeconds', '累计平均停留'],
+      ], state.sort)}</select>
+    </div>
+    <div id="analytics-post-table" class="analytics-table" tabindex="0" role="region" aria-label="文章明细，可横向滚动">${analyticsPostRows(posts, state)}</div>
   </section>`;
 }
 
-function trackingGuardBar(analyticsIgnored = false) {
-  return `<div class="analytics-guard-bar ${analyticsIgnored ? 'is-protected' : 'is-tracking'}" role="region" aria-label="访客统计防误判控制">
-    <div class="analytics-guard-info">
-      <span class="analytics-guard-icon">${icon(analyticsIgnored ? 'shieldCheck' : 'shieldOff')}</span>
-      <div>
-        <strong>${analyticsIgnored ? '本设备已排除统计 · 切换代理节点也不会计入访客' : '本设备当前计入统计 · 建议开启免统计避免自测干扰'}</strong>
-        <p>已启用第一方访客 Cookie、单日地区/画像首次锁定，以及 45 分钟无痕切节点自动归并，防止换节点被拆成多个新访客。</p>
-      </div>
+function pageDetails(pages = [], days) {
+  if (!pages.length) return '';
+  return `<section class="analytics-section">
+    <h2>主要页面浏览分布</h2>
+    <div class="analytics-table" tabindex="0" role="region" aria-label="主要页面浏览与访客，可横向滚动">
+      <table><thead><tr><th scope="col">页面</th><th scope="col">近 ${days} 天浏览 / 访客</th><th scope="col">累计浏览 / 访客</th></tr></thead>
+      <tbody>${pages.map(page => `<tr><th scope="row">${e(page.label)}<small>${e(page.path)}</small></th>
+        <td>${count(page.rangeViews)}<small>${count(page.rangeVisitors)} 人·天</small></td>
+        <td>${count(page.totalViews)}<small>${count(page.totalVisitors)} 人·天</small></td></tr>`).join('')}</tbody></table>
     </div>
-    <div class="analytics-guard-actions">
-      ${button(analyticsIgnored ? '恢复计入本机' : '开启本机免统计', 'toggle-analytics-ignore', analyticsIgnored ? 'shieldOff' : 'shieldCheck', analyticsIgnored ? 'secondary' : 'primary')}
-      ${button('复制他机免统计链接', 'copy-notrack-link', 'link', 'quiet')}
-    </div>
-  </div>`;
+  </section>`;
 }
 
 export function analyticsView(report, state = {}) {
-  const days = [7, 30, 90].includes(Number(state.days)) ? Number(state.days) : 30;
-  const sort = state.sort || 'totalViews';
-  const search = state.search || '';
-  const origin = state.origin || '';
-  const selectedDay = state.selectedDay || '';
-  const analyticsIgnored = Boolean(state.analyticsIgnored);
-
-  const rangeButtons = [
-    [7, '近 7 天'],
-    [30, '近 30 天'],
-    [90, '近 90 天'],
-  ].map(([value, label]) =>
-    `<button type="button" role="tab" aria-selected="${days === value}" data-action="analytics-range" data-days="${value}">${label}</button>`,
-  ).join('');
-
-  const headingActions = `<div class="tabs analytics-range-tabs" role="tablist" aria-label="统计时间范围">${rangeButtons}</div>${button('刷新数据', 'refresh-analytics', 'refresh')}`;
-  const heading = pageHeading('访问统计', '统计全站浏览、多维度受众分布与文章阅读完成情况，前台不展示任何计数。', headingActions);
-
-  if (state.loading && !report) {
-    return `${heading}<div class="loading-state" role="status"><span class="loading-spinner"></span><p>正在汇总访问与阅读数据…</p></div>`;
+  const ranges = [7, 30, 90];
+  const requested = Number(state.days ?? report?.rangeDays);
+  const days = ranges.includes(requested) ? requested : 30;
+  const controls = ranges.map(n =>
+    `<button type="button" aria-pressed="${days === n}" data-action="analytics-range" data-days="${n}">近 ${n} 天</button>`).join('');
+  const actions = `<div class="analytics-range" role="group" aria-label="统计时间范围">${controls}</div>${button('刷新数据', 'refresh-analytics', 'refresh', 'quiet', state.loading ? 'disabled' : '')}`;
+  const heading = pageHeading('访问统计', '按北京时间逐日汇总，访客在每日内去重。', actions);
+  // A failed range change must never relabel a cached 30-day report as 7 days.
+  const mismatch = report?.rangeDays != null && Number(report.rangeDays) !== days;
+  if (!report || mismatch) {
+    if (state.loading) return `${heading}<div class="loading-state" role="status">正在汇总访问与阅读数据…</div>`;
+    if (state.error || mismatch) return heading + notice(state.error || '所选日期范围的数据尚未载入。', 'error');
+    return heading + empty('请先登录管理员账号', '登录后即可查看访问统计与文章阅读深度。', 'login', '使用 GitHub 登录', 'chart');
   }
-  if (state.error && !report) {
-    return `${heading}${notice(state.error, 'error')}`;
-  }
-  if (!report) {
-    return `${heading}${empty('请先登录管理员账号', '登录后即可查看站点访问统计与文章阅读深度。', 'login', '使用 GitHub 登录', 'chart')}`;
-  }
-
-  const summary = report.summary || {};
-  const dailyAvg = Math.round((summary.rangeViews || 0) / days);
-  const hasKnownSplit = (summary.newVisitors || 0) + (summary.returningVisitors || 0) > 0;
-  const retentionHint = hasKnownSplit
-    ? `近 ${days} 天新访客 ${summary.newVisitors} · 回访 ${summary.returningVisitors} (${formatPercent(summary.returnRate)})`
-    : `累计访客 ${summary.totalVisitors || 0} 人·天`;
-  const metrics = [
-    ['今日浏览 (PV)', summary.todayViews || 0, `今日访客 ${summary.todayVisitors || 0} 人`, 'eye'],
-    [`近 ${days} 天浏览`, summary.rangeViews || 0, `日均 ${dailyAvg} 次 · 访客 ${summary.rangeVisitors || 0} 人·天`, 'chart'],
-    ['全站累计浏览', summary.totalViews || 0, retentionHint, 'globe'],
-    ['文章阅读深度', formatDuration(summary.avgReadSeconds), `累计读完 ${summary.totalCompletedReads || 0} 次 · 完读率 ${formatPercent(summary.completionRate)}`, 'book'],
-  ];
-
-  const sortChoices = [
-    ['totalViews', '按累计阅读量'],
-    ['rangeViews', `按近 ${days} 天阅读`],
-    ['completionRate', '按读完率'],
-    ['avgReadSeconds', '按平均停留'],
-  ].map(([value, label]) => `<option value="${value}" ${sort === value ? 'selected' : ''}>${label}</option>`).join('');
-
-  const originChoices = [
-    ['', '全部来源'],
-    ['human', '仅手写文章'],
-    ['ai', '仅整理文章'],
-  ].map(([value, label]) => `<option value="${value}" ${origin === value ? 'selected' : ''}>${label}</option>`).join('');
 
   const dims = report.dimensions || {};
-  const insightsHtml = `<section class="settings-section">
-    <div class="section-heading"><h2>受众与来源多维洞察（近 ${days} 天）</h2><p>按独立访客与浏览量汇总来源渠道、访客地域、终端设备与浏览器环境。</p></div>
-    <div class="analytics-insights-grid">
-      ${dimensionCard('流量来源渠道', '脱敏仅保留来源域名', dims.referrers || [], 'compass')}
-      ${dimensionCard('访问地区分布', '单日锁定首次归属地，防换节点膨胀', dims.countries || [], 'globe')}
-      ${dimensionCard('设备与系统环境', '桌面端 / 移动端 / 平板占比', [...(dims.devices || []), ...(dims.os || [])].slice(0, 6), 'laptop')}
-      ${dimensionCard('主流浏览器分布', '按访问客户端统计', dims.browsers || [], 'layers')}
-    </div>
-  </section>`;
-
-  const pages = (report.pages || []).map(page =>
-    `<div class="analytics-page-card"><div><strong>${e(page.label)}</strong><code>${e(page.path)}</code></div><div class="analytics-page-nums"><span>近 ${days} 天：<b>${page.rangeViews}</b> 次 / ${page.rangeVisitors} 人</span><span>累计：<b>${page.totalViews}</b> 次 / ${page.totalVisitors} 人</span></div></div>`,
-  ).join('');
-
   return `${heading}
-  ${state.error ? notice(state.error, 'error') : ''}
-  ${trackingGuardBar(analyticsIgnored)}
-  <div class="metric-strip">${metrics.map(([label, value, hint, glyph]) => `<div class="metric"><div class="metric-top"><span class="metric-icon">${icon(glyph)}</span><span class="metric-label">${label}</span></div><strong>${e(value)}</strong><small>${e(hint)}</small></div>`).join('')}</div>
-  <section class="settings-section">
-    <div class="section-heading"><h2>访问趋势与阅读时段</h2><p>结合第一方持久化访客 Cookie 与环境防漂移机制，已自动排除站长访问与爬虫，同目标 30 分钟冷却，单篇停留单日上限 30 分钟。</p></div>
-    ${summary.rangeViews ? dailyChart(report.daily, days, selectedDay) : `${dailyChart(report.daily, days, selectedDay)}<p class="field-hint" style="margin-top:12px">近 ${days} 天暂无访客记录；真实访客访问前台页面后，数据会自动呈现在这里。</p>`}
-    ${hourlyChart(dims.hourly || [])}
-    <details class="analytics-method-details"><summary>查看访客识别与防换节点误判规则</summary><ul><li><strong>第一方持久标识</strong>：优先读取全站同源 HttpOnly Cookie <code>huaovo_vid</code> 与本地存储 ID，在同一浏览器切换代理节点或 Wi-Fi/5G 时恒定归为同一访客。</li><li><strong>单日地区与画像锁定</strong>：同一访客当天内切换多个出口国家节点，仅归属到当日首次有效地区，不再给每个新节点国家各加 1 名新访客。</li><li><strong>无痕换节点归并窗口</strong>：针对无 Cookie 新隐私会话，服务端对 UA 与匿名环境特征做单向加盐哈希，45 分钟内短时切节点自动合并，不产生虚假新访客。</li><li><strong>站长多端免统计</strong>：后台登录自动给本机写入长期免统计保护；点击上方「复制他机免统计链接」在手机或备用浏览器打开一次即可永久免统计。</li></ul></details>
-  </section>
-  ${insightsHtml}
-  ${originComparisonSection(report.originBreakdown || [])}
-  <section class="settings-section">
-    <div class="section-bar" style="margin-bottom:16px"><h2>文章阅读情况明细</h2><small>共 ${(report.posts || []).length} 篇文章</small></div>
-    <div class="filter-toolbar" style="margin-bottom:16px">
-      <label class="search-field">${icon('search')}<input id="analytics-post-search" type="search" placeholder="筛选文章标题、路径或分类…" aria-label="筛选文章阅读统计" value="${e(search)}" /></label>
-      <div class="filter-toolbar-right">
-        <label class="analytics-sort-label"><span class="sr-only">内容形式</span><select id="analytics-post-origin" aria-label="文章创作形式筛选">${originChoices}</select></label>
-        <label class="analytics-sort-label"><span class="sr-only">排序方式</span><select id="analytics-post-sort" aria-label="文章统计排序">${sortChoices}</select></label>
-      </div>
-    </div>
-    <div id="analytics-post-table" class="analytics-table">${analyticsPostRows(report.posts, { search, origin, sort })}</div>
-  </section>
-  <section class="settings-section">
-    <div class="section-heading"><h2>主要页面浏览分布</h2><p>包含首页、文章列表、归档、关于我与友链页（404 等错误页不计入）。</p></div>
-    <div class="analytics-pages-grid">${pages}</div>
-  </section>`;
+  <div class="studio-analytics" aria-busy="${Boolean(state.loading)}">
+    ${state.error ? notice(state.error, 'error') : ''}
+    ${guard(state.analyticsIgnored)}
+    ${metrics(report, days)}
+    <section class="analytics-section">
+      <h2>访问与阅读趋势 <small>近 ${days} 天</small></h2>
+      ${dailyChart(report.daily, state.selectedDay)}
+      ${report.summary?.rangeViews === 0 ? '<p class="analytics-note">这段时间暂无浏览记录。</p>' : ''}
+      ${hourlyChart(dims.hourly)}
+    </section>
+    <section class="analytics-section">
+      <h2>受众与来源 <small>近 ${days} 天</small></h2>
+      <p class="analytics-note">各维度分别排序，显示访客占比与浏览次数。</p>
+      ${dimensions(dims)}
+    </section>
+    ${originComparison(report.originBreakdown)}
+    ${postDetails(report.posts || [], days, state)}
+    ${pageDetails(report.pages, days)}
+  </div>`;
 }

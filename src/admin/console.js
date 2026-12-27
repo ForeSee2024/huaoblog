@@ -22,7 +22,10 @@ import { profileMatches, toggleProfileItem, moveProfileItem } from './profile-se
 import { profileSelectedItems } from './profile-view.js';
 import { loadEditorPost } from './editor-state.js';
 import { recoveryView, historyView, directDeletionResult } from './recovery-view.js';
-import { analyticsView, analyticsPostRows, analyticsDaySummary } from './analytics-view.js';
+import { analyticsView, analyticsPostRows, formatPercent, getRangeCompletionRate } from './analytics-view.js';
+import { mountAnalyticsInteractions } from './studio/analytics-interactions.js';
+import { renderPublicationProof, alignProofToSource, mountEditorProofInteractions } from './studio/editor-proof.js';
+import { readRecentWork, saveRecentWork } from './studio/recent-work.js';
 import { estimateReadingStats, extractMarkdownHeadings, suggestSlugFromTitle } from '../utils/reading-time.js';
 import { buildLoginPromptCopy, buildRecoveryKey, hasDraftContent, scanLocalDrafts } from './session-recovery.js';
 import { buildCommandItems, filterCommandItems, renderCommandList } from './command-palette.js';
@@ -57,7 +60,6 @@ let currentRoute = "",
   editorGeneration = 0,
   zenMode = false,
   splitPreviewTimer = 0,
-  markdownPreviewFn = null,
   recovery = null,
   toastTimer,
   recoveryTimer;
@@ -96,25 +98,50 @@ const analyticsState = {
   error: '',
   requestId: 0,
 };
+let destroyAnalytics = () => {};
+let destroyEditorProof = () => {};
+let pendingProofLine = null;
+let overviewPulse = null;
+let overviewPulseRequestId = 0;
+let focusedPostIndex = -1;
+
 const analyticsViewState = () => ({ ...analyticsState, analyticsIgnored: isAnalyticsIgnored() });
+
+function paintAnalytics(report) {
+  destroyAnalytics();
+  main.innerHTML = analyticsView(report, analyticsViewState());
+  destroyAnalytics = report
+    ? mountAnalyticsInteractions(main, {
+        report,
+        selectedDay: analyticsState.selectedDay,
+        onSelectDay(day) {
+          analyticsState.selectedDay = day;
+        },
+      })
+    : () => {};
+}
+
 async function loadAnalytics(forceRefresh = false, revision = viewRevision) {
   if (!direct || !data.connection.authenticated) return;
   const matching = analyticsState.data && Number(analyticsState.data.rangeDays) === Number(analyticsState.days)
     ? analyticsState.data
     : null;
-  if (!forceRefresh && matching) return;
+  if (!forceRefresh && matching) {
+    paintAnalytics(matching);
+    return;
+  }
   const reqId = ++analyticsState.requestId;
   analyticsState.loading = true;
   analyticsState.error = '';
-  main.innerHTML = analyticsView(matching, analyticsViewState());
+  paintAnalytics(matching);
   try {
     const report = await repository.getAnalytics(analyticsState.days);
     if (revision !== viewRevision || reqId !== analyticsState.requestId) return;
     analyticsState.data = report;
     analyticsState.error = '';
     const days = report?.daily || [];
-    if (!days.some((item) => item.day === analyticsState.selectedDay)) {
-      analyticsState.selectedDay = days.at(-1)?.day || '';
+    if (analyticsState.selectedDay && !days.some((item) => item.day === analyticsState.selectedDay)) {
+      analyticsState.selectedDay = '';
     }
   } catch (error) {
     if (revision !== viewRevision || reqId !== analyticsState.requestId) return;
@@ -122,8 +149,38 @@ async function loadAnalytics(forceRefresh = false, revision = viewRevision) {
   } finally {
     if (revision === viewRevision && reqId === analyticsState.requestId) {
       analyticsState.loading = false;
-      main.innerHTML = analyticsView(analyticsState.data, analyticsViewState());
+      const valid = analyticsState.data && Number(analyticsState.data.rangeDays) === Number(analyticsState.days)
+        ? analyticsState.data
+        : null;
+      paintAnalytics(valid);
     }
+  }
+}
+
+async function loadOverviewPulse(revision) {
+  if (!direct || !data.connection.authenticated) return;
+  const reqId = ++overviewPulseRequestId;
+  try {
+    const report = await repository.getAnalytics(7);
+    if (revision !== viewRevision || reqId !== overviewPulseRequestId || currentRoute !== 'overview') return;
+    const summary = report?.summary || {};
+    const rate = getRangeCompletionRate(report);
+    overviewPulse = {
+      todayViews: Number(summary.todayViews || 0),
+      todayVisitors: Number(summary.todayVisitors || 0),
+      rangeViews: Number(summary.rangeViews || 0),
+      completionLabel: rate == null ? '—' : formatPercent(rate),
+    };
+    const viewsEl = document.getElementById('pulse-today-views');
+    const subEl = document.getElementById('pulse-today-sub');
+    const rateEl = document.getElementById('pulse-completion-rate');
+    const rateSubEl = document.getElementById('pulse-completion-sub');
+    if (viewsEl) viewsEl.textContent = String(overviewPulse.todayViews);
+    if (subEl) subEl.textContent = `今日访客 ${overviewPulse.todayVisitors} 人`;
+    if (rateEl) rateEl.textContent = overviewPulse.completionLabel;
+    if (rateSubEl) rateSubEl.textContent = `近 7 天共 ${overviewPulse.rangeViews} 次浏览`;
+  } catch {
+    // 静默降级，保留馆藏数据与短横线占位
   }
 }
 const copy = (value) => structuredClone(value);
@@ -276,7 +333,8 @@ function toggleLocalAnalyticsIgnore() {
   setAnalyticsIgnored(next);
   toast(next ? "已开启本机免统计，切换节点不会再误计为访客" : "已恢复本机前台访问统计");
   if (currentRoute === "analytics" && analyticsState.data) {
-    main.innerHTML = analyticsView(analyticsState.data, analyticsViewState());
+    const valid = Number(analyticsState.data.rangeDays) === Number(analyticsState.days) ? analyticsState.data : null;
+    paintAnalytics(valid);
   } else if (["overview", "connection"].includes(currentRoute)) {
     render(currentRoute).catch(() => {});
   }
@@ -660,7 +718,8 @@ function recoveryKey() {
 }
 function storeRecovery(force = false) {
   if (!activePost || (!dirty && !force)) return;
-  if (pendingManualRecovery && !dirty) return;
+  // 在用户显式点击“恢复内容”或“忽略”前，绝不覆写浏览器中待确认的本地草稿快照
+  if (pendingManualRecovery) return;
   try {
     const snapshot = gatherPost();
     if (!dirty && !hasDraftContent(snapshot)) return;
@@ -783,6 +842,8 @@ async function readWorkspace(knownState) {
     if (direct && [401, 403].includes(error.status)) {
       data = { ...data, posts: [], media: [], settings: initialSettings, releases: [], connection: { mode: 'database', authenticated: false, writable: false } };
       selectedPosts.clear(); selectedMedia.clear();
+      overviewPulse = null;
+      overviewPulseRequestId += 1;
     }
     document.getElementById("connection-chip").innerHTML =
       icon("alert") + "等待连接";
@@ -795,6 +856,9 @@ async function readWorkspace(knownState) {
 async function render(route) {
   const revision = ++viewRevision;
   const navWasOpen = document.body.classList.contains("nav-visible");
+  destroyAnalytics();
+  destroyEditorProof();
+  focusedPostIndex = -1;
   editorGeneration++;
   if (editor) {
     await editor.destroy();
@@ -826,15 +890,24 @@ async function render(route) {
   openNav(false);
   if (page !== "editor") {
     activePost = null;
+    pendingProofLine = null;
     if (zenMode) setZenMode(false);
   }
   const topbarNewPost = document.getElementById("topbar-new-post");
   if (topbarNewPost) topbarNewPost.hidden = page === "editor";
   if (page !== "settings") editingSettings = null;
-  if (page === "overview")
+  if (page === "overview") {
     main.innerHTML =
       (loadError ? `<div class="inline-login-notice">${notice(loadError, "error")}</div>` : "") +
-      overview(data, config.local, { direct, localDrafts: listLocalDrafts(), analyticsIgnored: isAnalyticsIgnored() });
+      overview(data, config.local, {
+        direct,
+        localDrafts: listLocalDrafts(),
+        analyticsIgnored: isAnalyticsIgnored(),
+        recentWork: readRecentWork(localStorage, config.repo || 'default'),
+        pulse: overviewPulse,
+      });
+    loadOverviewPulse(revision);
+  }
   else if (page === "posts") main.innerHTML = postsView(data, filters, selectedPosts, { localDrafts: listLocalDrafts(), categories });
   else if (page === "taxonomy") main.innerHTML = taxonomyView(data, categories);
   else if (page === "media") {
@@ -849,11 +922,14 @@ async function render(route) {
       return;
     }
     if (!data.connection.authenticated) {
-      main.innerHTML = analyticsView(null, {
-        ...analyticsViewState(),
-        loading: false,
-        error: config.ready ? "" : (loadError || "内容服务尚未就绪。"),
-      });
+      paintAnalytics(null);
+      if (!config.ready && loadError) {
+        main.innerHTML = analyticsView(null, {
+          ...analyticsViewState(),
+          loading: false,
+          error: loadError || "内容服务尚未就绪。",
+        });
+      }
     } else {
       await loadAnalytics(true, revision);
       if (revision !== viewRevision) return;
@@ -952,8 +1028,23 @@ async function render(route) {
       resolveImage,
       { direct, knownTags: collectAllKnownTags(data.posts), zen: zenMode, mode: editorMode },
     );
+    mountEditorProof();
     await mountEditor();
     if (revision !== viewRevision) return;
+    if (activePost.slug) {
+      const prevRecent = readRecentWork(localStorage, config.repo || 'default');
+      const headings = extractMarkdownHeadings(activePost.body || "");
+      const preservedSection =
+        prevRecent && prevRecent.slug === activePost.slug && prevRecent.section
+          ? prevRecent.section
+          : (headings[0]?.text || "");
+      saveRecentWork(localStorage, config.repo || 'default', {
+        slug: activePost.slug,
+        status: activePost.status,
+        title: activePost.data?.title || activePost.slug,
+        section: preservedSection,
+      });
+    }
     const bannerEl = document.getElementById("recovery-banner");
     if (autoLoadedDraft && bannerEl) {
       bannerEl.innerHTML = `<span>已自动为你保留并载入浏览器中尚未保存的草稿，登录后点击「保存草稿」即可同步至云端。</span><div>${button("清空并新建空白稿", "discard-recovery", "", "quiet")}</div>`;
@@ -1004,6 +1095,9 @@ async function render(route) {
   syncWriteAccess();
   syncSelectionControls();
   observeMedia();
+  if (previous !== route && typeof window.scrollTo === "function") {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   if (navWasOpen) main.focus();
 }
 function gatherPost() {
@@ -1128,19 +1222,42 @@ function resizeTitle() {
     }
   }
 }
-async function ensureMarkdownPreview() {
-  if (!markdownPreviewFn) {
-    const mod = await import("../lib/markdown-preview.js");
-    markdownPreviewFn = mod.renderMarkdownPreview;
-  }
-  return markdownPreviewFn;
+function jumpToMarkdownLine(lineNum) {
+  const sourceEl = document.getElementById("markdown-source");
+  if (!sourceEl) return false;
+  const targetLine = Math.max(1, Number(lineNum) || 1);
+  const lines = sourceEl.value.split("\n");
+  let offset = 0;
+  for (let i = 0; i < Math.min(targetLine - 1, lines.length); i++) offset += lines[i].length + 1;
+  sourceEl.focus();
+  sourceEl.setSelectionRange(offset, offset + (lines[targetLine - 1]?.length || 0));
+  const approxRatio = (targetLine - 1) / Math.max(1, lines.length);
+  sourceEl.scrollTop = Math.max(0, approxRatio * sourceEl.scrollHeight - 80);
+  return true;
 }
+
+function mountEditorProof() {
+  destroyEditorProof();
+  destroyEditorProof = mountEditorProofInteractions(main, {
+    async onJumpToSourceLine(line) {
+      if (editorMode === "preview") {
+        await changeMode("markdown");
+      }
+      jumpToMarkdownLine(line);
+    },
+    onToggleInspector() {
+      requestAnimationFrame(resizeTitle);
+    },
+  });
+}
+
 async function refreshSplitPreview() {
   const pane = document.getElementById("split-preview-pane");
   if (!pane || !activePost) return;
-  const preview = await ensureMarkdownPreview();
-  if (!pane.isConnected) return;
-  pane.innerHTML = `<div class="post-body article-prose">${preview(activePost.body, resolveImage, true)}</div>`;
+  const scroller = document.getElementById("split-preview-scroll");
+  const prevTop = scroller?.scrollTop ?? 0;
+  pane.innerHTML = renderPublicationProof(activePost, { resolveImage });
+  if (scroller) scroller.scrollTop = prevTop;
   observeMedia(pane);
 }
 function scheduleSplitPreview() {
@@ -1148,17 +1265,39 @@ function scheduleSplitPreview() {
   clearTimeout(splitPreviewTimer);
   splitPreviewTimer = setTimeout(refreshSplitPreview, 100);
 }
+function refreshLiveProof() {
+  if (!activePost) return;
+  if (editorMode === "split") {
+    scheduleSplitPreview();
+  } else if (editorMode === "preview") {
+    const host = document.getElementById("editor-canvas");
+    if (!host) return;
+    const prevY = window.scrollY;
+    host.innerHTML = renderPublicationProof(activePost, { resolveImage });
+    observeMedia(host);
+    window.scrollTo({ top: prevY, behavior: "instant" });
+  }
+}
+
 async function uploadInlineImagesToTextarea(source, files) {
   if (!canWrite()) {
     showError(new Error("请先以管理员身份登录，再上传图片。"));
     return;
   }
+  const owner = activePost;
+  const generation = editorGeneration;
+  const isCurrent = () =>
+    activePost === owner &&
+    editorGeneration === generation &&
+    source.isConnected;
+
   for (const file of files) {
+    if (!isCurrent()) return;
     const alt = file.name.replace(/\.[^.]+$/, "").replace(/[\[\]\n]/g, "") || "图片";
     const token = Math.random().toString(36).slice(2, 8);
     const placeholder = `\n![正在上传 ${alt}…](#uploading-${token})\n`;
     source.setRangeText(placeholder, source.selectionStart, source.selectionEnd, "end");
-    activePost.body = source.value;
+    owner.body = source.value;
     markDirty();
     updateCharacterCount();
     try {
@@ -1169,18 +1308,21 @@ async function uploadInlineImagesToTextarea(source, files) {
         if (idx < 0) data.media.unshift(result.media);
         else data.media[idx] = result.media;
       }
+      if (!isCurrent()) return;
       const finalMarkdown = `\n![${alt}](${publicPath(result.media)})\n`;
       source.value = source.value.replace(placeholder, finalMarkdown);
-      activePost.body = source.value;
+      owner.body = source.value;
       markDirty();
       updateCharacterCount();
       scheduleSplitPreview();
       toast("图片已上传并插入正文");
     } catch (error) {
-      source.value = source.value.replace(placeholder, "");
-      activePost.body = source.value;
-      updateCharacterCount();
-      scheduleSplitPreview();
+      if (isCurrent()) {
+        source.value = source.value.replace(placeholder, "");
+        owner.body = source.value;
+        updateCharacterCount();
+        scheduleSplitPreview();
+      }
       showError(error);
     }
   }
@@ -1244,7 +1386,7 @@ async function mountEditor() {
     return;
   }
   if (editorMode === "split") {
-    host.innerHTML = `<div class="editor-split-pane"><div class="editor-split-left"><label class="sr-only" for="markdown-source">Markdown 正文</label><textarea id="markdown-source" class="markdown-source split-markdown-source" spellcheck="false" placeholder="在左侧编写 Markdown，右侧实时同步排版与公式预览…">${e(activePost.body)}</textarea></div><div class="editor-split-right" id="split-preview-scroll"><article class="article-preview split-article-preview" id="split-preview-pane"></article></div></div>`;
+    host.innerHTML = `<div class="editor-split-pane"><div class="editor-split-left"><label class="sr-only" for="markdown-source">Markdown 正文</label><textarea id="markdown-source" class="markdown-source split-markdown-source" spellcheck="false" placeholder="在左侧编写 Markdown，右侧实时同步正式校样预览…">${e(activePost.body)}</textarea></div><div class="editor-split-right" id="split-preview-scroll"><div id="split-preview-pane"></div></div></div>`;
     const source = document.getElementById("markdown-source");
     const previewScroll = document.getElementById("split-preview-scroll");
     bindMarkdownSourceEnhancements(source);
@@ -1257,13 +1399,20 @@ async function mountEditor() {
       }
     }, { passive: true });
     await refreshSplitPreview();
+    if (pendingProofLine != null) {
+      alignProofToSource(host, pendingProofLine);
+      pendingProofLine = null;
+    }
     return;
   }
   if (editorMode === "preview") {
-    const renderMarkdownPreview = await ensureMarkdownPreview();
     if (generation !== editorGeneration || !host.isConnected) return;
-    const stats = estimateReadingStats(activePost.body || "");
-    host.innerHTML = `<article class="article-preview"><header class="post-intro"><div class="post-intro-content"><div class="post-meta"><span class="post-category">${e(activePost.data.category)}</span><span>${e(activePost.data.pubDate)}</span><span>${e(stats.label)}</span></div><h1 class="post-heading">${e(activePost.data.title || "未命名文章")}</h1><p class="post-summary">${e(activePost.data.description)}</p></div></header>${activePost.data.coverImage ? `<img class="post-cover" data-preview-path="${e(activePost.data.coverImage)}" src="${e(safeImage(resolveImage(activePost.data.coverImage)))}" alt="文章封面" />` : ""}<div class="post-body article-prose">${renderMarkdownPreview(activePost.body, resolveImage, true)}</div></article>`;
+    host.innerHTML = renderPublicationProof(activePost, { resolveImage });
+    observeMedia(host);
+    if (pendingProofLine != null) {
+      alignProofToSource(host, pendingProofLine);
+      pendingProofLine = null;
+    }
     return;
   }
   host.innerHTML = "";
@@ -1293,6 +1442,12 @@ async function mountEditor() {
   observeMedia();
 }
 async function changeMode(mode) {
+  const prevSource = document.getElementById("markdown-source");
+  if (prevSource && (mode === "preview" || mode === "split")) {
+    pendingProofLine = prevSource.value.slice(0, prevSource.selectionStart).split("\n").length;
+  } else {
+    pendingProofLine = null;
+  }
   gatherPost();
   editorGeneration++;
   if (editor) {
@@ -1303,11 +1458,15 @@ async function changeMode(mode) {
   if (["rich", "split", "markdown"].includes(mode)) {
     try { localStorage.setItem("huaovo-editor-mode", mode); } catch {}
   }
-  main
-    .querySelectorAll("[data-mode]")
-    .forEach((tab) =>
-      tab.setAttribute("aria-selected", String(tab.dataset.mode === mode)),
-    );
+  let activeTabId = "";
+  main.querySelectorAll("[data-mode]").forEach((tab) => {
+    const active = tab.dataset.mode === mode;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    if (active && tab.id) activeTabId = tab.id;
+  });
+  const canvas = document.getElementById("editor-canvas");
+  if (canvas && activeTabId) canvas.setAttribute("aria-labelledby", activeTabId);
   await mountEditor();
   observeMedia();
 }
@@ -1618,7 +1777,9 @@ async function backupOperation(action) {
 function syncQuickTagChips() {
   const activeSet = new Set(activePost?.data?.tags || []);
   document.querySelectorAll("#editor-quick-tags .quick-tag-chip").forEach((chip) => {
-    chip.classList.toggle("active", activeSet.has(chip.dataset.tag));
+    const active = activeSet.has(chip.dataset.tag);
+    chip.classList.toggle("active", active);
+    chip.setAttribute("aria-pressed", String(active));
   });
 }
 
@@ -1681,8 +1842,8 @@ main.addEventListener("input", (event) => {
     if (event.target.id === "article-title" || event.target.id === "article-description") {
       resizeTitle();
     }
-    if (event.target.id === "markdown-source") {
-      scheduleSplitPreview();
+    if (editorMode === "split" || editorMode === "preview") {
+      refreshLiveProof();
     }
     if (event.target.name === "tags") {
       syncQuickTagChips();
@@ -1700,6 +1861,7 @@ main.addEventListener("input", (event) => {
   }
   if (event.target.id === "post-search") {
     selectedPosts.clear();
+    focusedPostIndex = -1;
     filters.search = event.target.value;
     const filtered = filterPosts(data.posts, { ...filters, sort: filters.sort || "newest" });
     document.getElementById("post-table").innerHTML = postTable(
@@ -1742,6 +1904,7 @@ main.addEventListener("change", (event) => {
   if (target.dataset.profileSearch) return;
   if (target.id === "post-category") {
     selectedPosts.clear();
+    focusedPostIndex = -1;
     filters.category = target.value || "";
     const filtered = filterPosts(data.posts, { ...filters, sort: filters.sort || "newest" });
     document.getElementById("post-table").innerHTML = postTable(filtered, selectedPosts);
@@ -1751,6 +1914,7 @@ main.addEventListener("change", (event) => {
   }
   if (target.id === "post-origin") {
     selectedPosts.clear();
+    focusedPostIndex = -1;
     filters.origin = target.value || "";
     const filtered = filterPosts(data.posts, { ...filters, sort: filters.sort || "newest" });
     document.getElementById("post-table").innerHTML = postTable(filtered, selectedPosts);
@@ -1760,6 +1924,7 @@ main.addEventListener("change", (event) => {
   }
   if (target.id === "post-sort") {
     selectedPosts.clear();
+    focusedPostIndex = -1;
     filters.sort = target.value || "newest";
     const filtered = filterPosts(data.posts, { ...filters, sort: filters.sort });
     document.getElementById("post-table").innerHTML = postTable(filtered, selectedPosts);
@@ -1822,6 +1987,7 @@ main.addEventListener("change", (event) => {
       const statusBox = document.getElementById("article-status");
       if (statusBox && activePost) statusBox.innerHTML = `${status(activePost)}${originBadge(activePost)}`;
     }
+    refreshLiveProof();
   }
 });
 main.addEventListener("click", async (event) => {
@@ -1872,32 +2038,26 @@ main.addEventListener("click", async (event) => {
     } else if (action === "jump-outline") {
       const lineNum = Math.max(1, Number(target.dataset.line) || 1);
       const headingText = target.dataset.text || "";
-      const sourceEl = document.getElementById("markdown-source");
-      if (sourceEl && (editorMode === "markdown" || editorMode === "split")) {
-        const lines = sourceEl.value.split("\n");
-        let offset = 0;
-        for (let i = 0; i < Math.min(lineNum - 1, lines.length); i++) offset += lines[i].length + 1;
-        sourceEl.focus();
-        sourceEl.setSelectionRange(offset, offset + (lines[lineNum - 1]?.length || 0));
-        const approxRatio = (lineNum - 1) / Math.max(1, lines.length);
-        sourceEl.scrollTop = Math.max(0, approxRatio * sourceEl.scrollHeight - 80);
+      if (editorMode === "preview") {
+        alignProofToSource(main, lineNum);
+      } else if (editorMode === "markdown" || editorMode === "split") {
+        jumpToMarkdownLine(lineNum);
+        if (editorMode === "split") alignProofToSource(main, lineNum);
       } else {
         const headings = [...main.querySelectorAll("#editor-canvas h1, #editor-canvas h2, #editor-canvas h3")];
         const hit = headings.find((el) => el.textContent?.trim() === headingText);
         hit?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
+      if (activePost?.slug) {
+        saveRecentWork(localStorage, config.repo || 'default', {
+          slug: activePost.slug,
+          status: activePost.status,
+          title: activePost.data?.title || activePost.slug,
+          section: headingText,
+        });
+      }
     } else if (action === "refresh-analytics") {
       if (!analyticsState.loading) await loadAnalytics(true, viewRevision);
-    } else if (action === "analytics-day") {
-      const day = target.dataset.day || "";
-      if (!day || !analyticsState.data) return;
-      analyticsState.selectedDay = day;
-      main.querySelectorAll(".analytics-bar-col").forEach((node) => {
-        node.classList.toggle("active", node.dataset.day === day);
-      });
-      const detail = document.getElementById("analytics-day-detail");
-      const active = (analyticsState.data.daily || []).find((item) => item.day === day);
-      if (detail && active) detail.innerHTML = analyticsDaySummary(active);
     }
     else if (action === "edit-post")
       await go(`editor/${target.dataset.slug}/${target.dataset.status}`);
@@ -2039,6 +2199,7 @@ main.addEventListener("click", async (event) => {
             `<img src="${e(safeImage(media.url))}" alt="文章封面" />`;
           document.querySelector('[data-action="clear-cover"]').hidden = false;
           markDirty();
+          refreshLiveProof();
         } else {
           const settingPath = action === "pick-about-cover" ? "about.coverImage" : "identity.avatar";
           setPath(editingSettings, settingPath, path);
@@ -2056,6 +2217,7 @@ main.addEventListener("click", async (event) => {
         icon("image") + "<span>从媒体库选择或上传</span>";
       target.hidden = true;
       markDirty();
+      refreshLiveProof();
     } else if (action === "insert-math") {
       const result = await promptMathFormula();
       if (result)
@@ -2098,6 +2260,7 @@ main.addEventListener("click", async (event) => {
         resolveImage,
         { direct, knownTags: collectAllKnownTags(data.posts), zen: zenMode, mode: editorMode },
       );
+      mountEditorProof();
       await mountEditor();
       updateCharacterCount();
       resizeTitle();
@@ -2139,6 +2302,9 @@ main.addEventListener("click", async (event) => {
       analyticsState.error = '';
       analyticsState.origin = '';
       analyticsState.selectedDay = '';
+      overviewPulse = null;
+      overviewPulseRequestId += 1;
+      destroyAnalytics();
       data = {
         posts: [],
         media: [],
@@ -2235,6 +2401,8 @@ main.addEventListener("click", async (event) => {
     if (error?.status === 401 || error?.code === 'authentication') {
       if (activePost) storeRecovery(true);
       data.connection = { ...data.connection, authenticated: false, writable: false };
+      overviewPulse = null;
+      overviewPulseRequestId += 1;
       loadError = error.message || '登录会话已失效，请重新登录。';
       syncWriteAccess();
       const authenticated = await promptLogin({ reason: 'expired' });
@@ -2381,6 +2549,53 @@ document.addEventListener("keydown", (event) => {
     }
     if (commandDialog?.open) commandDialog.close();
     else openCommandPalette();
+    return;
+  }
+
+  // 文章管理页键盘清单导航（避开输入控件、IME 组合状态、修饰键与模态框）
+  if (
+    currentRoute === "posts" &&
+    !event.isComposing &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !dialog.open &&
+    !commandDialog?.open
+  ) {
+    const activeEl = document.activeElement;
+    const inInteractive = activeEl && (
+      activeEl.matches('input, textarea, select, button, a, summary, [role="button"], [role="tab"]') ||
+      activeEl.isContentEditable
+    );
+    if (!inInteractive) {
+      const rows = [...main.querySelectorAll("#post-table [data-post-row]")];
+      if (!rows.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        focusedPostIndex = focusedPostIndex < 0
+          ? (event.key === "ArrowDown" ? 0 : rows.length - 1)
+          : (focusedPostIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+        rows.forEach((row, idx) => row.classList.toggle("is-focused", idx === focusedPostIndex));
+        rows[focusedPostIndex]?.scrollIntoView({ block: "nearest" });
+      } else if (event.key === "Enter" && focusedPostIndex >= 0 && rows[focusedPostIndex]) {
+        event.preventDefault();
+        const row = rows[focusedPostIndex];
+        go(`editor/${row.dataset.slug}/${row.dataset.status}`);
+      } else if (event.key === " " && focusedPostIndex >= 0 && rows[focusedPostIndex]) {
+        event.preventDefault();
+        const box = rows[focusedPostIndex].querySelector("[data-select-post]");
+        if (box && !box.disabled) {
+          box.checked = !box.checked;
+          box.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      } else if (event.key === "Escape" && (selectedPosts.size > 0 || focusedPostIndex >= 0)) {
+        event.preventDefault();
+        selectedPosts.clear();
+        focusedPostIndex = -1;
+        rows.forEach((row) => row.classList.remove("is-focused"));
+        syncSelectionControls();
+      }
+    }
   }
 });
 async function initialize() {
