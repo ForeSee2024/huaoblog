@@ -3,7 +3,7 @@ import { ContentError, MAX_IMAGE_BYTES, inspectMediaBytes, validateMediaName, va
 import { createAuth, sha256 } from './auth.js';
 import { readFileUpload, readJson } from './body.js';
 import { exportBackup, readBackup, restoreBackup } from './backup.js';
-import { beijingDay, beijingHour, classifyReferrer, isBotUserAgent, parseCountry, parseUserAgent } from './storage/analytics.js';
+import { beijingDay, beijingHour, buildOwnerIgnoreCookie, classifyReferrer, hasAnalyticsIgnoreCookie, isBotUserAgent, parseCountry, parseUserAgent } from './storage/analytics.js';
 
 const MAX_BROWSER_BACKUP = 32 * 1024 * 1024;
 const json = (data, status = 200, extra = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...extra } });
@@ -53,7 +53,10 @@ export function createContentHandler(runtime, deps = {}) {
         if (request.method === 'GET') return json({ connection: connection(user, config) });
         if (request.method === 'DELETE') return json({ connection: connection(null, config) }, 200, { 'Set-Cookie': await auth.logout(request) });
         const data = await readJson(request, 4096), result = await auth.login(data.token, request);
-        return json({ connection: connection(result.user, config) }, 200, { 'Set-Cookie': result.cookie });
+        const loginHeaders = new Headers({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+        loginHeaders.append('Set-Cookie', result.cookie);
+        loginHeaders.append('Set-Cookie', buildOwnerIgnoreCookie(request, true));
+        return Response.json({ connection: connection(result.user, config) }, { status: 200, headers: loginHeaders });
       }
       if (path === 'search') {
         const query = (url.searchParams.get('q') || '').trim();
@@ -61,14 +64,26 @@ export function createContentHandler(runtime, deps = {}) {
         return json({ results: query ? await store.searchPublishedPosts(query, { limit: 20 }) : [] });
       }
       if (path === 'analytics/collect') {
-        const silent = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
-        if (user && !user.local) return silent();
+        const silent = (extraCookie = '') => {
+          const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+          if (extraCookie) headers.append('Set-Cookie', extraCookie);
+          return new Response(null, { status: 204, headers });
+        };
+        if ((user && !user.local) || hasAnalyticsIgnoreCookie(request)) return silent();
         if (isBotUserAgent(request.headers.get('user-agent'))) return silent();
         const payload = await readJson(request, 2048);
         const timestamp = now();
-        const { visitorHash, clientHash } = store.resolveVisitorIdentity
-          ? await store.resolveVisitorIdentity(request, beijingDay(timestamp), { visitorId: payload.visitorId })
-          : { visitorHash: await store.resolveVisitorHash(request, beijingDay(timestamp)), clientHash: '' };
+        const country = parseCountry(request);
+        const identity = store.resolveVisitorIdentity
+          ? await store.resolveVisitorIdentity(request, beijingDay(timestamp), {
+              visitorId: payload.visitorId,
+              isNewVisitor: payload.isNewVisitor === true,
+              envSig: payload.envSig,
+              country,
+              now: timestamp,
+            })
+          : { visitorHash: await store.resolveVisitorHash(request, beijingDay(timestamp)), clientHash: '', cookieToSet: '' };
+        const { visitorHash, clientHash, cookieToSet } = identity;
         if (payload.type === 'view') {
           const uaInfo = parseUserAgent(request.headers.get('user-agent'));
           await store.recordAnalyticsView({
@@ -81,16 +96,16 @@ export function createContentHandler(runtime, deps = {}) {
               device: uaInfo.device,
               os: uaInfo.os,
               browser: uaInfo.browser,
-              country: parseCountry(request),
+              country,
               hour: beijingHour(timestamp),
             },
             now: timestamp,
           });
-          return silent();
+          return silent(cookieToSet);
         }
         if (payload.type === 'engage') {
           await store.recordAnalyticsEngagement({ targetType: payload.targetType, targetKey: payload.targetKey, visitorHash, durationDelta: payload.durationDelta, completed: payload.completed, now: timestamp });
-          return silent();
+          return silent(cookieToSet);
         }
         throw new ContentError('统计事件类型无效。', 400, 'invalid_event');
       }

@@ -1,20 +1,88 @@
 const COLLECT_URL = '/api/v1/analytics/collect';
 const VISITOR_ID_KEY = 'huaovo-vid';
+export const ANALYTICS_IGNORE_KEY = 'huaovo-analytics-ignore';
+export const ANALYTICS_IGNORE_COOKIE = 'huaovo_no_track';
 const VALID_VISITOR_ID = /^[a-zA-Z0-9_-]{12,64}$/;
 
-export function getOrCreateVisitorId(storage, randomId = () => globalThis.crypto?.randomUUID?.()) {
+function readCookieFlag(cookieString, name) {
+  return String(cookieString || '')
+    .split(';')
+    .map(part => part.trim())
+    .some(part => part === `${name}=1`);
+}
+
+function writeIgnoreCookie(enabled, hostname = '', protocol = '') {
+  if (typeof document === 'undefined') return;
+  const maxAge = enabled ? 365 * 86400 : 0;
+  const secure = protocol === 'https:' ? '; Secure' : '';
+  const rootDomain = /(?:^|\.)huaoblog\.cn$/i.test(hostname) ? '; Domain=huaoblog.cn' : '';
+  document.cookie = `${ANALYTICS_IGNORE_COOKIE}=${enabled ? '1' : ''}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}${rootDomain}`;
+}
+
+export function isAnalyticsIgnored(storage = globalThis.localStorage, cookieString = globalThis.document?.cookie || '') {
+  try {
+    if (storage?.getItem?.(ANALYTICS_IGNORE_KEY) === '1') return true;
+  } catch {}
+  return readCookieFlag(cookieString, ANALYTICS_IGNORE_COOKIE);
+}
+
+export function setAnalyticsIgnored(enabled, storage = globalThis.localStorage, loc = globalThis.location) {
+  const flag = Boolean(enabled);
+  try {
+    if (flag) storage?.setItem?.(ANALYTICS_IGNORE_KEY, '1');
+    else storage?.removeItem?.(ANALYTICS_IGNORE_KEY);
+  } catch {}
+  writeIgnoreCookie(flag, loc?.hostname || '', loc?.protocol || '');
+  return flag;
+}
+
+export function syncIgnoreFlagFromUrl(loc = globalThis.location, hist = globalThis.history, storage = globalThis.localStorage) {
+  if (!loc?.search) return null;
+  try {
+    const url = new URL(loc.href);
+    const param = url.searchParams.get('notrack');
+    if (param !== '1' && param !== '0') return null;
+    const enabled = param === '1';
+    setAnalyticsIgnored(enabled, storage, loc);
+    url.searchParams.delete('notrack');
+    hist?.replaceState?.(null, '', url.pathname + url.search + url.hash);
+    return enabled;
+  } catch {
+    return null;
+  }
+}
+
+export function getVisitorIdState(storage, randomId = () => globalThis.crypto?.randomUUID?.()) {
   try {
     const existing = storage?.getItem?.(VISITOR_ID_KEY);
-    if (existing && VALID_VISITOR_ID.test(existing)) return existing;
+    if (existing && VALID_VISITOR_ID.test(existing)) return { id: existing, isNew: false };
     const generated = String(randomId() || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
     const id = VALID_VISITOR_ID.test(generated)
       ? generated
       : `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
     storage?.setItem?.(VISITOR_ID_KEY, id);
-    return id;
+    return { id, isNew: true };
   } catch {
     const generated = String(randomId() || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
-    return VALID_VISITOR_ID.test(generated) ? generated : '';
+    return { id: VALID_VISITOR_ID.test(generated) ? generated : '', isNew: true };
+  }
+}
+
+export function getOrCreateVisitorId(storage, randomId = () => globalThis.crypto?.randomUUID?.()) {
+  return getVisitorIdState(storage, randomId).id;
+}
+
+export function buildEnvSignature(win = globalThis.window, nav = globalThis.navigator) {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const lang = String(nav?.language || '').slice(0, 24);
+    const sw = Math.round(Number(win?.screen?.width) || 0);
+    const sh = Math.round(Number(win?.screen?.height) || 0);
+    const dpr = Math.round((Number(win?.devicePixelRatio) || 1) * 10) / 10;
+    const parts = [tz, lang, sw && sh ? `${sw}x${sh}` : '', dpr ? String(dpr) : ''].filter(Boolean);
+    return parts.join('|').slice(0, 120);
+  } catch {
+    return '';
   }
 }
 
@@ -34,6 +102,8 @@ export function createEngagementTracker({
   targetType,
   targetKey,
   visitorId = '',
+  isNewVisitor = false,
+  envSig = '',
   referrer = '',
   now = () => Date.now(),
   isVisible = () => true,
@@ -70,6 +140,7 @@ export function createEngagementTracker({
       targetType: 'post',
       targetKey,
       ...(visitorId ? { visitorId } : {}),
+      ...(envSig ? { envSig } : {}),
       durationDelta: delta,
       completed,
     }, { preferBeacon });
@@ -85,6 +156,8 @@ export function createEngagementTracker({
           targetType,
           targetKey,
           ...(visitorId ? { visitorId } : {}),
+          ...(isNewVisitor ? { isNewVisitor: true } : {}),
+          ...(envSig ? { envSig } : {}),
           ...(referrer ? { referrer } : {}),
         }, { preferBeacon: false });
       }
@@ -136,6 +209,8 @@ export function createEngagementTracker({
 
 export function startReadingTracker() {
   if (typeof window === 'undefined' || typeof document === 'undefined' || navigator.webdriver) return;
+  syncIgnoreFlagFromUrl(window.location, window.history, window.localStorage);
+  if (isAnalyticsIgnored(window.localStorage, document.cookie)) return;
   const { analyticsType, analyticsKey } = document.body?.dataset || {};
   if (!analyticsType || !analyticsKey) return;
 
@@ -157,13 +232,16 @@ export function startReadingTracker() {
     }).catch(() => {});
   }
 
-  const visitorId = getOrCreateVisitorId(window.localStorage);
+  const { id: visitorId, isNew: isNewVisitor } = getVisitorIdState(window.localStorage);
+  const envSig = buildEnvSignature(window, navigator);
   const referrer = extractReferrer(document.referrer, window.location.origin);
 
   const tracker = createEngagementTracker({
     targetType: analyticsType,
     targetKey: analyticsKey,
     visitorId,
+    isNewVisitor,
+    envSig,
     referrer,
     isVisible: () => document.visibilityState === 'visible',
     hasReachedEnd: () => {

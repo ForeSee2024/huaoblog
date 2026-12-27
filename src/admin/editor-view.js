@@ -14,12 +14,12 @@ import { getPostOrigin, ORIGIN_DISPLAY } from "../utils/post-origin.js";
 export function renderOutlineItems(markdown = "") {
   const headings = extractMarkdownHeadings(markdown);
   if (!headings.length) {
-    return '<p class="field-hint">在正文中使用 ## 二级标题或 ### 三级标题，这里会实时生成文章结构大纲。</p>';
+    return '<p class="field-hint">在正文中使用 ## 二级标题或 ### 三级标题，这里会实时生成可点击跳转的文章大纲。</p>';
   }
   return `<ul class="editor-outline-list">${headings
     .map(
       (item) =>
-        `<li class="depth-${item.depth}"><span class="outline-level">H${item.depth}</span><span class="outline-text" title="${e(item.text)}">${e(item.text)}</span></li>`,
+        `<li class="depth-${item.depth}"><button type="button" class="outline-jump-btn" data-action="jump-outline" data-line="${item.line}" data-text="${e(item.text)}" title="跳转到：${e(item.text)}"><span class="outline-level">H${item.depth}</span><span class="outline-text">${e(item.text)}</span></button></li>`,
     )
     .join("")}</ul>`;
 }

@@ -54,6 +54,15 @@ import {
   Table,
   Minus,
   Sparkles,
+  Command,
+  ShieldCheck,
+  ShieldOff,
+  SlidersHorizontal,
+  Layers,
+  Laptop,
+  Activity,
+  Compass,
+  FilePenLine,
 } from "lucide";
 const icons = {
   overview: LayoutDashboard,
@@ -110,6 +119,15 @@ const icons = {
   table: Table,
   divider: Minus,
   sparkles: Sparkles,
+  command: Command,
+  shieldCheck: ShieldCheck,
+  shieldOff: ShieldOff,
+  sliders: SlidersHorizontal,
+  layers: Layers,
+  laptop: Laptop,
+  activity: Activity,
+  compass: Compass,
+  penLine: FilePenLine,
 };
 export const escape = (value) =>
   String(value ?? "").replace(

@@ -61,6 +61,16 @@ function dailyChart(daily = [], rangeDays = 30, selectedDay = '') {
     return `<button type="button" class="analytics-bar-col ${isCurrent ? 'active' : ''}" data-action="analytics-day" data-day="${e(item.day)}" aria-label="${e(label)}" title="${e(label)}"><span class="analytics-bar-track"><span class="analytics-bar-pv" style="height:${pvHeight}%">${uvHeight ? `<span class="analytics-bar-uv" style="height:${Math.min(100, Math.round((uvHeight / pvHeight) * 100))}%"></span>` : ''}</span></span></button>`;
   }).join('');
 
+  // 计算独立访客（UV）平滑折线叠加层，增强跨日趋势视觉层次
+  const stepX = daily.length > 1 ? 1000 / daily.length : 1000;
+  const uvPoints = daily.map((item, idx) => {
+    const x = Math.round((idx + 0.5) * stepX * 10) / 10;
+    const ratio = item.visitors > 0 ? Math.min(1, item.visitors / peak) : 0;
+    const y = Math.round((176 - ratio * 160) * 10) / 10;
+    return `${x},${y}`;
+  }).join(' ');
+  const midTick = Math.round(peak / 2);
+
   return `<div class="analytics-chart-wrap">
     <div class="analytics-chart-head">
       <div class="analytics-legend">
@@ -71,7 +81,17 @@ function dailyChart(daily = [], rangeDays = 30, selectedDay = '') {
         ${analyticsDaySummary(active)}
       </div>
     </div>
-    <div class="analytics-bars ${dense ? 'dense' : ''}" role="group" aria-label="近 ${rangeDays} 天每日访问趋势">${bars}</div>
+    <div class="analytics-chart-stage">
+      <div class="analytics-gridlines" aria-hidden="true">
+        <span><small>${peak}</small></span>
+        <span><small>${midTick}</small></span>
+        <span><small>0</small></span>
+      </div>
+      <svg class="analytics-trend-svg" viewBox="0 0 1000 184" preserveAspectRatio="none" aria-hidden="true">
+        ${daily.length > 1 ? `<polyline points="${uvPoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="0.72" />` : ''}
+      </svg>
+      <div class="analytics-bars ${dense ? 'dense' : ''}" role="group" aria-label="近 ${rangeDays} 天每日访问趋势">${bars}</div>
+    </div>
     <div class="analytics-axis"><span>${e(firstDay)}</span>${rangeDays > 7 ? `<span>${e(midDay)}</span>` : ''}<span>${e(lastDay)}</span></div>
   </div>`;
 }
@@ -121,7 +141,7 @@ function hourlyChart(hourly = []) {
   </div>`;
 }
 
-function dimensionCard(title, subtitle, items = [], emptyText = '暂无记录，积累访问后自动呈现。') {
+function dimensionCard(title, subtitle, items = [], glyph = 'compass', emptyText = '暂无记录，积累访问后自动呈现。') {
   const body = items.length
     ? `<ul class="analytics-dim-list">${items.slice(0, 6).map(item => {
         const pct = Math.max(2, Math.round((Number(item.ratio) || 0) * 100));
@@ -132,13 +152,21 @@ function dimensionCard(title, subtitle, items = [], emptyText = '暂无记录，
         </li>`;
       }).join('')}</ul>`
     : `<p class="field-hint">${e(emptyText)}</p>`;
-  return `<div class="analytics-dim-card"><div class="analytics-subhead"><strong>${e(title)}</strong><small>${e(subtitle)}</small></div>${body}</div>`;
+  return `<div class="analytics-dim-card"><div class="analytics-subhead"><div class="analytics-subhead-title"><span class="dim-card-icon">${icon(glyph)}</span><strong>${e(title)}</strong></div><small>${e(subtitle)}</small></div>${body}</div>`;
 }
 
 function originComparisonSection(originBreakdown = []) {
   if (!originBreakdown.length) return '';
+  const totalViewsAll = originBreakdown.reduce((sum, item) => sum + Number(item.totalViews || 0), 0);
+  const humanShare = totalViewsAll > 0
+    ? Math.round((Number(originBreakdown.find(i => i.key === 'human')?.totalViews || 0) / totalViewsAll) * 100)
+    : 0;
+  const shareBar = totalViewsAll > 0
+    ? `<div class="analytics-origin-share"><div class="analytics-origin-share-head"><span>浏览份额分布</span><span>手写 ${humanShare}% · 整理 ${100 - humanShare}%</span></div><div class="analytics-origin-share-track" aria-hidden="true"><span class="is-human" style="width:${humanShare}%"></span><span class="is-ai" style="width:${100 - humanShare}%"></span></div></div>`
+    : '';
   return `<section class="settings-section">
     <div class="section-heading"><h2>不同创作形式阅读表现</h2><p>对比「手写」与「整理」两类文章的累计阅读热度与完读表现。</p></div>
+    ${shareBar}
     <div class="analytics-origin-grid">${originBreakdown.map(item => {
       const pct = Math.round((Number(item.completionRate) || 0) * 100);
       return `<div class="analytics-origin-card">
@@ -154,12 +182,29 @@ function originComparisonSection(originBreakdown = []) {
   </section>`;
 }
 
+function trackingGuardBar(analyticsIgnored = false) {
+  return `<div class="analytics-guard-bar ${analyticsIgnored ? 'is-protected' : 'is-tracking'}" role="region" aria-label="访客统计防误判控制">
+    <div class="analytics-guard-info">
+      <span class="analytics-guard-icon">${icon(analyticsIgnored ? 'shieldCheck' : 'shieldOff')}</span>
+      <div>
+        <strong>${analyticsIgnored ? '本设备已排除统计 · 切换代理节点也不会计入访客' : '本设备当前计入统计 · 建议开启免统计避免自测干扰'}</strong>
+        <p>已启用第一方访客 Cookie、单日地区/画像首次锁定，以及 45 分钟无痕切节点自动归并，防止换节点被拆成多个新访客。</p>
+      </div>
+    </div>
+    <div class="analytics-guard-actions">
+      ${button(analyticsIgnored ? '恢复计入本机' : '开启本机免统计', 'toggle-analytics-ignore', analyticsIgnored ? 'shieldOff' : 'shieldCheck', analyticsIgnored ? 'secondary' : 'primary')}
+      ${button('复制他机免统计链接', 'copy-notrack-link', 'link', 'quiet')}
+    </div>
+  </div>`;
+}
+
 export function analyticsView(report, state = {}) {
   const days = [7, 30, 90].includes(Number(state.days)) ? Number(state.days) : 30;
   const sort = state.sort || 'totalViews';
   const search = state.search || '';
   const origin = state.origin || '';
   const selectedDay = state.selectedDay || '';
+  const analyticsIgnored = Boolean(state.analyticsIgnored);
 
   const rangeButtons = [
     [7, '近 7 天'],
@@ -170,7 +215,7 @@ export function analyticsView(report, state = {}) {
   ).join('');
 
   const headingActions = `<div class="tabs analytics-range-tabs" role="tablist" aria-label="统计时间范围">${rangeButtons}</div>${button('刷新数据', 'refresh-analytics', 'refresh')}`;
-  const heading = pageHeading('访问统计', '统计全站浏览、多维度受众分布与文章阅读完成情况，前台不展示任何计数。', headingActions, 'HUAOVO / ANALYTICS');
+  const heading = pageHeading('访问统计', '统计全站浏览、多维度受众分布与文章阅读完成情况，前台不展示任何计数。', headingActions);
 
   if (state.loading && !report) {
     return `${heading}<div class="loading-state" role="status"><span class="loading-spinner"></span><p>正在汇总访问与阅读数据…</p></div>`;
@@ -212,10 +257,10 @@ export function analyticsView(report, state = {}) {
   const insightsHtml = `<section class="settings-section">
     <div class="section-heading"><h2>受众与来源多维洞察（近 ${days} 天）</h2><p>按独立访客与浏览量汇总来源渠道、访客地域、终端设备与浏览器环境。</p></div>
     <div class="analytics-insights-grid">
-      ${dimensionCard('流量来源渠道', '脱敏仅保留来源域名', dims.referrers || [])}
-      ${dimensionCard('访问地区分布', '基于边缘节点识别国家/地区', dims.countries || [])}
-      ${dimensionCard('设备与系统环境', '桌面端 / 移动端 / 平板占比', [...(dims.devices || []), ...(dims.os || [])].slice(0, 6))}
-      ${dimensionCard('主流浏览器分布', '按访问客户端统计', dims.browsers || [])}
+      ${dimensionCard('流量来源渠道', '脱敏仅保留来源域名', dims.referrers || [], 'compass')}
+      ${dimensionCard('访问地区分布', '单日锁定首次归属地，防换节点膨胀', dims.countries || [], 'globe')}
+      ${dimensionCard('设备与系统环境', '桌面端 / 移动端 / 平板占比', [...(dims.devices || []), ...(dims.os || [])].slice(0, 6), 'laptop')}
+      ${dimensionCard('主流浏览器分布', '按访问客户端统计', dims.browsers || [], 'layers')}
     </div>
   </section>`;
 
@@ -225,11 +270,13 @@ export function analyticsView(report, state = {}) {
 
   return `${heading}
   ${state.error ? notice(state.error, 'error') : ''}
-  <div class="metric-strip">${metrics.map(([label, value, hint, glyph]) => `<div class="metric"><label>${icon(glyph)}${label}</label><strong>${e(value)}</strong><small>${e(hint)}</small></div>`).join('')}</div>
+  ${trackingGuardBar(analyticsIgnored)}
+  <div class="metric-strip">${metrics.map(([label, value, hint, glyph]) => `<div class="metric"><div class="metric-top"><span class="metric-icon">${icon(glyph)}</span><span class="metric-label">${label}</span></div><strong>${e(value)}</strong><small>${e(hint)}</small></div>`).join('')}</div>
   <section class="settings-section">
-    <div class="section-heading"><h2>访问趋势与阅读时段</h2><p>结合同源匿名访客标识（切网不断线）与边缘环境脱敏汇总。已自动排除站长登录访问与已知爬虫，同目标 30 分钟冷却，单篇停留单日上限 30 分钟。</p></div>
+    <div class="section-heading"><h2>访问趋势与阅读时段</h2><p>结合第一方持久化访客 Cookie 与环境防漂移机制，已自动排除站长访问与爬虫，同目标 30 分钟冷却，单篇停留单日上限 30 分钟。</p></div>
     ${summary.rangeViews ? dailyChart(report.daily, days, selectedDay) : `${dailyChart(report.daily, days, selectedDay)}<p class="field-hint" style="margin-top:12px">近 ${days} 天暂无访客记录；真实访客访问前台页面后，数据会自动呈现在这里。</p>`}
     ${hourlyChart(dims.hourly || [])}
+    <details class="analytics-method-details"><summary>查看访客识别与防换节点误判规则</summary><ul><li><strong>第一方持久标识</strong>：优先读取全站同源 HttpOnly Cookie <code>huaovo_vid</code> 与本地存储 ID，在同一浏览器切换代理节点或 Wi-Fi/5G 时恒定归为同一访客。</li><li><strong>单日地区与画像锁定</strong>：同一访客当天内切换多个出口国家节点，仅归属到当日首次有效地区，不再给每个新节点国家各加 1 名新访客。</li><li><strong>无痕换节点归并窗口</strong>：针对无 Cookie 新隐私会话，服务端对 UA 与匿名环境特征做单向加盐哈希，45 分钟内短时切节点自动合并，不产生虚假新访客。</li><li><strong>站长多端免统计</strong>：后台登录自动给本机写入长期免统计保护；点击上方「复制他机免统计链接」在手机或备用浏览器打开一次即可永久免统计。</li></ul></details>
   </section>
   ${insightsHtml}
   ${originComparisonSection(report.originBreakdown || [])}

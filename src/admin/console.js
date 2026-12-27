@@ -25,6 +25,8 @@ import { recoveryView, historyView, directDeletionResult } from './recovery-view
 import { analyticsView, analyticsPostRows, analyticsDaySummary } from './analytics-view.js';
 import { estimateReadingStats, extractMarkdownHeadings, suggestSlugFromTitle } from '../utils/reading-time.js';
 import { buildLoginPromptCopy, buildRecoveryKey, hasDraftContent, scanLocalDrafts } from './session-recovery.js';
+import { buildCommandItems, filterCommandItems, renderCommandList } from './command-palette.js';
+import { isAnalyticsIgnored, setAnalyticsIgnored } from '../lib/reading-tracker.js';
 
 const config = JSON.parse(document.body.dataset.connection);
 const direct = config.backend === 'api';
@@ -34,6 +36,10 @@ const categories = JSON.parse(document.body.dataset.categories);
 const repository = createRepository(config, { onProgress: reportOperation });
 const main = document.getElementById("console-main");
 const dialog = document.getElementById("console-dialog");
+const commandDialog = document.getElementById("command-dialog");
+const commandInput = document.getElementById("command-search-input");
+const commandResults = document.getElementById("command-results");
+let commandVisibleItems = [], commandActiveIndex = 0;
 let data = {
   posts: [],
   media: [],
@@ -90,6 +96,7 @@ const analyticsState = {
   error: '',
   requestId: 0,
 };
+const analyticsViewState = () => ({ ...analyticsState, analyticsIgnored: isAnalyticsIgnored() });
 async function loadAnalytics(forceRefresh = false, revision = viewRevision) {
   if (!direct || !data.connection.authenticated) return;
   const matching = analyticsState.data && Number(analyticsState.data.rangeDays) === Number(analyticsState.days)
@@ -99,7 +106,7 @@ async function loadAnalytics(forceRefresh = false, revision = viewRevision) {
   const reqId = ++analyticsState.requestId;
   analyticsState.loading = true;
   analyticsState.error = '';
-  main.innerHTML = analyticsView(matching, analyticsState);
+  main.innerHTML = analyticsView(matching, analyticsViewState());
   try {
     const report = await repository.getAnalytics(analyticsState.days);
     if (revision !== viewRevision || reqId !== analyticsState.requestId) return;
@@ -115,7 +122,7 @@ async function loadAnalytics(forceRefresh = false, revision = viewRevision) {
   } finally {
     if (revision === viewRevision && reqId === analyticsState.requestId) {
       analyticsState.loading = false;
-      main.innerHTML = analyticsView(analyticsState.data, analyticsState);
+      main.innerHTML = analyticsView(analyticsState.data, analyticsViewState());
     }
   }
 }
@@ -227,7 +234,22 @@ function themeChanged() {
     document.documentElement.dataset.theme === "dark" ? "sun" : "moon",
   );
 }
-document.getElementById("console-theme").addEventListener("click", () => {
+function syncAccentButtons() {
+  const current = document.documentElement.dataset.accent || "cyberblue";
+  document.querySelectorAll("[data-console-accent]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.consoleAccent === current));
+  });
+}
+function setConsoleAccent(accent) {
+  if (!["cyberblue", "neoncyan", "violet", "lumine"].includes(accent)) return;
+  document.documentElement.dataset.accent = accent;
+  try {
+    localStorage.setItem("blog-accent", accent);
+  } catch {}
+  syncAccentButtons();
+  window.dispatchEvent(new CustomEvent("accent-changed", { detail: { accent } }));
+}
+function toggleConsoleTheme() {
   const theme =
     document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
@@ -235,8 +257,111 @@ document.getElementById("console-theme").addEventListener("click", () => {
     localStorage.setItem("blog-theme", theme);
   } catch {}
   window.dispatchEvent(new CustomEvent("theme-changed", { detail: { theme } }));
+}
+document.getElementById("console-theme").addEventListener("click", toggleConsoleTheme);
+document.getElementById("console-accent-switcher")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-console-accent]");
+  if (btn) setConsoleAccent(btn.dataset.consoleAccent);
 });
 window.addEventListener("theme-changed", themeChanged);
+window.addEventListener("accent-changed", syncAccentButtons);
+syncAccentButtons();
+if (!/Mac|iPhone|iPad/i.test(navigator.userAgent)) {
+  const kbd = document.getElementById("topbar-command-kbd");
+  if (kbd) kbd.textContent = "Ctrl+K";
+}
+
+function toggleLocalAnalyticsIgnore() {
+  const next = !isAnalyticsIgnored();
+  setAnalyticsIgnored(next);
+  toast(next ? "已开启本机免统计，切换节点不会再误计为访客" : "已恢复本机前台访问统计");
+  if (currentRoute === "analytics" && analyticsState.data) {
+    main.innerHTML = analyticsView(analyticsState.data, analyticsViewState());
+  } else if (["overview", "connection"].includes(currentRoute)) {
+    render(currentRoute).catch(() => {});
+  }
+}
+
+async function copyNoTrackLink() {
+  const link = `${location.origin}/?notrack=1`;
+  await navigator.clipboard.writeText(link);
+  toast("已复制免统计直达链接，在手机或其他浏览器打开一次即生效");
+}
+
+function renderCommandResults() {
+  if (!commandResults) return;
+  const all = buildCommandItems({
+    posts: data.posts,
+    direct,
+    theme: document.documentElement.dataset.theme || "dark",
+    analyticsIgnored: isAnalyticsIgnored(),
+  });
+  commandVisibleItems = filterCommandItems(all, commandInput?.value || "");
+  commandActiveIndex = Math.min(commandActiveIndex, Math.max(0, commandVisibleItems.length - 1));
+  commandResults.innerHTML = renderCommandList(commandVisibleItems, commandActiveIndex);
+}
+
+function openCommandPalette() {
+  if (!commandDialog || dialog.open) return;
+  if (commandInput) commandInput.value = "";
+  commandActiveIndex = 0;
+  renderCommandResults();
+  if (!commandDialog.open) commandDialog.showModal();
+  requestAnimationFrame(() => commandInput?.focus());
+}
+
+async function executeCommandItem(item) {
+  if (!item) return;
+  if (commandDialog?.open) commandDialog.close();
+  if (item.kind === "route") {
+    await go(item.route);
+  } else if (item.kind === "action" && item.action === "new-post") {
+    await go("editor/new");
+  } else if (item.kind === "command") {
+    if (item.command === "toggle-theme") toggleConsoleTheme();
+    else if (item.command === "toggle-analytics-ignore") toggleLocalAnalyticsIgnore();
+    else if (item.command === "copy-notrack-link") {
+      try { await copyNoTrackLink(); } catch (error) { showError(error); }
+    }
+  }
+}
+
+document.getElementById("topbar-command")?.addEventListener("click", openCommandPalette);
+document.getElementById("command-close-btn")?.addEventListener("click", () => commandDialog?.close());
+commandInput?.addEventListener("input", () => {
+  commandActiveIndex = 0;
+  renderCommandResults();
+});
+commandInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    commandDialog?.close();
+    return;
+  }
+  if (!commandVisibleItems.length) return;
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    commandActiveIndex = (commandActiveIndex + 1) % commandVisibleItems.length;
+    renderCommandResults();
+    commandResults?.querySelector(".command-option.is-active")?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    commandActiveIndex = (commandActiveIndex - 1 + commandVisibleItems.length) % commandVisibleItems.length;
+    renderCommandResults();
+    commandResults?.querySelector(".command-option.is-active")?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    executeCommandItem(commandVisibleItems[commandActiveIndex]);
+  }
+});
+commandResults?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-command-index]");
+  if (!btn) return;
+  executeCommandItem(commandVisibleItems[Number(btn.dataset.commandIndex)]);
+});
+commandDialog?.addEventListener("click", (event) => {
+  if (event.target === commandDialog) commandDialog.close();
+});
 const mobileNavQuery = window.matchMedia("(max-width: 760px)");
 function openNav(open) {
   const mobile = mobileNavQuery.matches;
@@ -425,6 +550,7 @@ async function performLogin() {
     storeRecovery(true);
   }
   await repository.login();
+  setAnalyticsIgnored(true);
   loginPromptDismissed = false;
   await readWorkspace();
   if (loadError) throw new Error(loadError);
@@ -639,7 +765,11 @@ async function readWorkspace(knownState) {
           ? direct ? '使用 GitHub 登录后，管理文章、图片和站点配置。' : "使用 GitHub 登录后，读取你的文章与待发布变更。"
           : "请在部署环境配置内容仓库、授权服务和站点地址。"
         : "";
-    document.getElementById("connection-chip").innerHTML =
+    const chipEl = document.getElementById("connection-chip");
+    const isConnected = config.local || data.connection.authenticated;
+    chipEl.classList.toggle("is-online", Boolean(isConnected));
+    chipEl.classList.toggle("is-offline", !isConnected);
+    chipEl.innerHTML =
       `<span class="status-dot"></span>${direct ? e(data.connection.user?.login || (data.connection.authenticated ? '内容已连接' : '等待登录')) : config.local ? "本地已连接" : e(data.connection.user?.login || (data.connection.authenticated ? "GitHub 已连接" : "等待登录"))}`;
     document.getElementById("console-footer-state").textContent = direct
       ? data.connection.authenticated ? '内容已同步' : '等待管理员登录'
@@ -704,15 +834,15 @@ async function render(route) {
   if (page === "overview")
     main.innerHTML =
       (loadError ? `<div class="inline-login-notice">${notice(loadError, "error")}</div>` : "") +
-      overview(data, config.local, { direct, localDrafts: listLocalDrafts() });
-  else if (page === "posts") main.innerHTML = postsView(data, filters, selectedPosts, { localDrafts: listLocalDrafts() });
+      overview(data, config.local, { direct, localDrafts: listLocalDrafts(), analyticsIgnored: isAnalyticsIgnored() });
+  else if (page === "posts") main.innerHTML = postsView(data, filters, selectedPosts, { localDrafts: listLocalDrafts(), categories });
   else if (page === "taxonomy") main.innerHTML = taxonomyView(data, categories);
   else if (page === "media") {
     main.innerHTML = mediaView(data, mediaSearch, selectedMedia);
     bindMediaDropzone();
   }
   else if (page === "connection")
-    main.innerHTML = connectionView(data, config, loadError);
+    main.innerHTML = connectionView(data, config, loadError, { analyticsIgnored: isAnalyticsIgnored() });
   else if (page === "analytics") {
     if (!direct) {
       await go("overview");
@@ -720,7 +850,7 @@ async function render(route) {
     }
     if (!data.connection.authenticated) {
       main.innerHTML = analyticsView(null, {
-        ...analyticsState,
+        ...analyticsViewState(),
         loading: false,
         error: config.ready ? "" : (loadError || "内容服务尚未就绪。"),
       });
@@ -1610,6 +1740,15 @@ main.addEventListener("change", (event) => {
   if (saving) return;
   const target = event.target;
   if (target.dataset.profileSearch) return;
+  if (target.id === "post-category") {
+    selectedPosts.clear();
+    filters.category = target.value || "";
+    const filtered = filterPosts(data.posts, { ...filters, sort: filters.sort || "newest" });
+    document.getElementById("post-table").innerHTML = postTable(filtered, selectedPosts);
+    document.getElementById("post-result-count").textContent = `共 ${filtered.length} 篇内容`;
+    syncSelectionControls();
+    return;
+  }
   if (target.id === "post-origin") {
     selectedPosts.clear();
     filters.origin = target.value || "";
@@ -1725,6 +1864,27 @@ main.addEventListener("click", async (event) => {
         analyticsState.days = days;
         analyticsState.selectedDay = "";
         await loadAnalytics(true, viewRevision);
+      }
+    } else if (action === "toggle-analytics-ignore") {
+      toggleLocalAnalyticsIgnore();
+    } else if (action === "copy-notrack-link") {
+      await copyNoTrackLink();
+    } else if (action === "jump-outline") {
+      const lineNum = Math.max(1, Number(target.dataset.line) || 1);
+      const headingText = target.dataset.text || "";
+      const sourceEl = document.getElementById("markdown-source");
+      if (sourceEl && (editorMode === "markdown" || editorMode === "split")) {
+        const lines = sourceEl.value.split("\n");
+        let offset = 0;
+        for (let i = 0; i < Math.min(lineNum - 1, lines.length); i++) offset += lines[i].length + 1;
+        sourceEl.focus();
+        sourceEl.setSelectionRange(offset, offset + (lines[lineNum - 1]?.length || 0));
+        const approxRatio = (lineNum - 1) / Math.max(1, lines.length);
+        sourceEl.scrollTop = Math.max(0, approxRatio * sourceEl.scrollHeight - 80);
+      } else {
+        const headings = [...main.querySelectorAll("#editor-canvas h1, #editor-canvas h2, #editor-canvas h3")];
+        const hit = headings.find((el) => el.textContent?.trim() === headingText);
+        hit?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     } else if (action === "refresh-analytics") {
       if (!analyticsState.loading) await loadAnalytics(true, viewRevision);
@@ -2219,12 +2379,8 @@ document.addEventListener("keydown", (event) => {
       main.querySelector('[data-action="insert-link"]')?.click();
       return;
     }
-    if (currentRoute === "posts")
-      document.getElementById("post-search")?.focus();
-    else
-      go("posts").then(() =>
-        setTimeout(() => document.getElementById("post-search")?.focus(), 0),
-      );
+    if (commandDialog?.open) commandDialog.close();
+    else openCommandPalette();
   }
 });
 async function initialize() {

@@ -9,7 +9,7 @@ import {
   formatDuration,
   formatPercent,
 } from '../src/admin/analytics-view.js';
-import { createEngagementTracker, extractReferrer, getOrCreateVisitorId } from '../src/lib/reading-tracker.js';
+import { createEngagementTracker, extractReferrer, getOrCreateVisitorId, isAnalyticsIgnored, setAnalyticsIgnored, syncIgnoreFlagFromUrl } from '../src/lib/reading-tracker.js';
 import { createContentHandler } from '../src/server/api.js';
 import { createAuth } from '../src/server/auth.js';
 import {
@@ -19,6 +19,7 @@ import {
   beijingDay,
   beijingHour,
   classifyReferrer,
+  hasAnalyticsIgnoreCookie,
   isBotUserAgent,
   normalizeAnalyticsTarget,
   parseCountry,
@@ -32,6 +33,7 @@ const siteSettings = JSON.parse(await readFile(new URL('../src/data/site.json', 
 const sessionsSchema = await readFile(new URL('../migrations/002_sessions.sql', import.meta.url), 'utf8');
 const analyticsSchema = await readFile(new URL('../migrations/004_analytics.sql', import.meta.url), 'utf8');
 const analyticsDimensionsSchema = await readFile(new URL('../migrations/005_analytics_dimensions.sql', import.meta.url), 'utf8');
+const analyticsAntiDriftSchema = await readFile(new URL('../migrations/006_analytics_anti_drift.sql', import.meta.url), 'utf8');
 
 const makePost = (slug = 'hello-world', title = '你好，世界', category = '软件工程与系统', pubDate = '2026-10-15', origin = 'ai') => ({
   slug,
@@ -39,13 +41,14 @@ const makePost = (slug = 'hello-world', title = '你好，世界', category = '�
   body: '## 标题\n\n正文内容。',
 });
 
-async function setupAnalyticsDb(t, { withDimensions = true } = {}) {
+async function setupAnalyticsDb(t, { withDimensions = true, withAntiDrift = true } = {}) {
   const database = createNodeDatabase(':memory:');
   t.after(() => database.close());
   await database.exec(CONTENT_SCHEMA);
   await database.exec(sessionsSchema);
   await database.exec(analyticsSchema);
   if (withDimensions) await database.exec(analyticsDimensionsSchema);
+  if (withAntiDrift) await database.exec(analyticsAntiDriftSchema);
   let seq = 0;
   const store = createContentStore(database, {
     uuid: () => `rev-${++seq}`,
@@ -532,10 +535,139 @@ test('visitorId deduplicates across IP switches, detects returning visitors and 
   assert.equal(humanStats.avgReadSeconds, 90);
   assert.equal(humanStats.completionRate, 1);
 
-  // 未运行 005 迁移的孤立老表也可降级正常运行
-  const { store: legacyStore } = await setupAnalyticsDb(t, { withDimensions: false });
+  // 未运行 005/006 迁移的孤立老表也可降级正常运行
+  const { store: legacyStore } = await setupAnalyticsDb(t, { withDimensions: false, withAntiDrift: false });
   const legacyRes = await legacyStore.recordAnalyticsView({
     targetType: 'page', targetKey: '/', visitorHash: 'hash-legacy', dimensions: { country: '中国大陆' }, now: day1,
   });
   assert.equal(legacyRes.accepted, true);
+});
+
+test('proxy node switching locks daily country/profile, merges short-window incognito hops and respects owner ignore flags', async t => {
+  const { database, store } = await setupAnalyticsDb(t);
+  await store.savePost(makePost('node-post-a', '文章 A'), { publish: true });
+  await store.savePost(makePost('node-post-b', '文章 B'), { publish: true });
+
+  const objects = new Map();
+  const blobs = {
+    async put(key, bytes) { objects.set(key, bytes); },
+    async get(key) { const body = objects.get(key); return body ? { body, size: body.length } : null; },
+    async delete(key) { objects.delete(key); },
+  };
+  const config = {
+    backend: 'api',
+    direct: true,
+    apiUrl: '/api/v1',
+    deployment: 'cloudflare',
+    devAuth: false,
+    siteUrl: 'https://huaoblog.cn',
+    githubUserId: '160737293',
+    sessionTtlSeconds: 3600,
+  };
+  let clock = Date.parse('2026-11-10T04:00:00Z');
+  const handler = createContentHandler({ database, store, blobs, config }, {
+    now: () => clock,
+    fetch: async () => Response.json({ id: 160737293, login: 'ForeSee2024' }),
+  });
+
+  // 1. 站长登录时同步下发持久化免统计 Cookie（huaovo_no_track=1）
+  const loginRes = await handler(new Request('https://huaoblog.cn/api/v1/session', {
+    method: 'POST',
+    headers: { Origin: 'https://huaoblog.cn', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: 'gho_' + 'z'.repeat(40) }),
+  }));
+  assert.equal(loginRes.status, 200);
+  const allCookies = loginRes.headers.getSetCookie();
+  assert.ok(allCookies.some(c => c.startsWith('huaovo_session=')));
+  assert.ok(allCookies.some(c => c.startsWith('huaovo_no_track=1')));
+  assert.equal(hasAnalyticsIgnoreCookie(new Request('https://huaoblog.cn', { headers: { Cookie: 'huaovo_no_track=1' } })), true);
+
+  // 2. 携带 huaovo_no_track=1 的设备即使未登录后台且频繁切换节点，也不计入访客
+  const ignoredRes = await handler(new Request('https://huaoblog.cn/api/v1/analytics/collect', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://huaoblog.cn',
+      Cookie: 'huaovo_no_track=1',
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0 Safari/537.36',
+      'cf-connecting-ip': '198.51.100.200',
+      'cf-ipcountry': 'SG',
+    },
+    body: JSON.stringify({ type: 'view', targetType: 'post', targetKey: 'node-post-a', visitorId: 'owner-vid-123456' }),
+  }));
+  assert.equal(ignoredRes.status, 204);
+
+  // 3. 真实访客首次从日本节点访问，服务端回种第一方 huaovo_vid Cookie
+  const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+  const envSig = 'Asia/Shanghai|zh-CN|1440x900|2';
+  const firstHop = await handler(new Request('https://huaoblog.cn/api/v1/analytics/collect', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://huaoblog.cn',
+      'Content-Type': 'application/json',
+      'User-Agent': ua,
+      'cf-connecting-ip': '203.0.113.11',
+      'cf-ipcountry': 'JP',
+    },
+    body: JSON.stringify({ type: 'view', targetType: 'post', targetKey: 'node-post-a', visitorId: 'real-vid-abcdef12', isNewVisitor: true, envSig }),
+  }));
+  assert.equal(firstHop.status, 204);
+  const vidCookie = firstHop.headers.getSetCookie().find(c => c.startsWith('huaovo_vid='));
+  assert.ok(vidCookie);
+
+  // 4. 5 分钟后该用户切换新加坡节点（带 Cookie）浏览另一篇文章：仍为同一访客，且地区锁定为当日首次归属「日本」，不会刷出新加坡访客
+  clock += 5 * 60 * 1000;
+  await handler(new Request('https://huaoblog.cn/api/v1/analytics/collect', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://huaoblog.cn',
+      Cookie: vidCookie.split(';')[0],
+      'Content-Type': 'application/json',
+      'User-Agent': ua,
+      'cf-connecting-ip': '198.51.100.33',
+      'cf-ipcountry': 'SG',
+    },
+    body: JSON.stringify({ type: 'view', targetType: 'post', targetKey: 'node-post-b', visitorId: 'real-vid-abcdef12', envSig }),
+  }));
+
+  // 5. 再过 10 分钟，模拟无痕窗口切换美国节点且丢失 Cookie/生成全新 visitorId：45 分钟防漂移窗口自动归并，不产生虚假新访客
+  clock += 10 * 60 * 1000;
+  await handler(new Request('https://huaoblog.cn/api/v1/analytics/collect', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://huaoblog.cn',
+      'Content-Type': 'application/json',
+      'User-Agent': ua,
+      'cf-connecting-ip': '192.0.2.88',
+      'cf-ipcountry': 'US',
+    },
+    body: JSON.stringify({ type: 'view', targetType: 'page', targetKey: '/', visitorId: 'incognito-vid-999999', isNewVisitor: true, envSig }),
+  }));
+
+  // 6. 验证 AI 爬虫屏蔽
+  assert.equal(isBotUserAgent('Mozilla/5.0 (compatible; GPTBot/1.0)'), true);
+  assert.equal(isBotUserAgent('ClaudeBot/1.0'), true);
+
+  const report = await store.getAnalyticsReport({ days: 7, now: clock });
+  assert.equal(report.summary.totalViews, 3);
+  assert.equal(report.summary.totalVisitors, 1);
+  assert.equal(report.summary.newVisitors, 1);
+  assert.equal(report.dimensions.countries.length, 1);
+  assert.equal(report.dimensions.countries[0].label, '日本');
+  assert.equal(report.dimensions.countries[0].visitors, 1);
+
+  // 7. 验证前端 ?notrack=1 / ?notrack=0 链接参数解析与状态存储
+  const storeMap = new Map();
+  const mockStorage = {
+    getItem: k => storeMap.get(k) ?? null,
+    setItem: (k, v) => storeMap.set(k, v),
+    removeItem: k => storeMap.delete(k),
+  };
+  let replacedUrl = '';
+  const mockHist = { replaceState: (_s, _t, next) => { replacedUrl = next; } };
+  assert.equal(syncIgnoreFlagFromUrl({ href: 'https://huaoblog.cn/posts?notrack=1&cat=Rust', search: '?notrack=1&cat=Rust', hostname: 'huaoblog.cn', protocol: 'https:' }, mockHist, mockStorage), true);
+  assert.equal(isAnalyticsIgnored(mockStorage, ''), true);
+  assert.equal(replacedUrl, '/posts?cat=Rust');
+  setAnalyticsIgnored(false, mockStorage, { hostname: 'huaoblog.cn', protocol: 'https:' });
+  assert.equal(isAnalyticsIgnored(mockStorage, ''), false);
 });
